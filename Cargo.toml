@@ -43,7 +43,7 @@ hmac = "0.13"
 sha1 = "0.11"
 
 # Database
-rusqlite = { version = "0.40", features = ["bundled"] }
+rusqlite = { version = "0.43", features = ["bundled"] }
 
 # CLI
 clap = { version = "4", features = ["derive"] }
@@ -85,11 +85,11 @@ zeroize = "1"
 
 # Command patterns in ssh_command policies
 regex = "1"
-rmcp = { version = "3.8", default-features = false, features = ["server", "transport-streamable-http-server"] }
+rmcp = { version = "3.9", default-features = false, features = ["server", "transport-streamable-http-server"] }
 image = { version = "0.25", default-features = false, features = ["png", "jpeg", "webp"] }
 
 # SSH tunneling (jump host / bastion)
-russh = "0.64"
+russh = "0.65"
 
 # Docker (VDI container management)
 bollard = "0.21"
@@ -111,4 +111,4 @@ pulldown-cmark = "0.13"
 assert_cmd = "2.2.2"
 # Integration tests read the SQLite the CLI wrote. Already a runtime
 # dependency, so this adds nothing new to the tree.
-rusqlite = { version = "0.40", features = ["bundled"] }
+rusqlite = { version = "0.43", features = ["bundled"] }
