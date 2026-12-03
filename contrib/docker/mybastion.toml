@@ -1,8 +1,11 @@
-# My Bastion configuration for Docker Compose (see docker-compose.yml).
-# Copy it next to docker-compose.yml as mybastion.toml and edit it:
-#   cp contrib/docker/mybastion.toml mybastion.toml
+# My Bastion's configuration in the Docker image. On first start the
+# container copies it to /etc/mybastion/mybastion.toml (the config volume)
+# and runs with it as is. To change it, copy it out, edit it and mount it
+# read-only (the commented lines in docker-compose.yml):
+#   docker compose cp mybastion:/etc/mybastion/mybastion.toml .
 # Every key is documented in mybastion.example.toml and docs/configuration.md.
-# Restart after a change: docker compose restart mybastion
+# The first time you mount it: docker compose up -d. After later edits:
+# docker compose restart mybastion
 
 listen_addr = "0.0.0.0:8089"
 guacd_addr = "127.0.0.1:4822"
@@ -51,3 +54,11 @@ guacd_cert_path = "/etc/mybastion/tls/cert.pem"
 # enabled = true    # headless-Chromium web sessions
 # [spice]
 # enabled = true    # SPICE and Proxmox VE consoles
+# Web sessions also need the seccomp profile in docker-compose.yml.
+
+# VDI Docker desktop containers. Needs the host's Docker socket mounted
+# (root-equivalent: see docs/vdi.md).
+# [vdi]
+# enabled = true
+# idle_timeout_mins = 60
+# home_base = "/opt/mybastion/vdi-homes"

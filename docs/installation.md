@@ -146,19 +146,14 @@ unprivileged `mybastion` user.
 
 ### Docker Compose (recommended)
 
-`docker-compose.yml` in the repository root is ready to use. With the
-published image, a deployment needs only three files from the repository,
-not a checkout:
+`docker-compose.yml` in the repository root is ready to use. The image
+carries its own configuration, so the compose file is all a deployment
+needs:
 
 ```bash
 mkdir mybastion && cd mybastion
-B=https://raw.githubusercontent.com/stevenfoong/my-bastion/main
-curl -fsSLO $B/docker-compose.yml
-curl -fsSL --create-dirs -o contrib/docker/seccomp-chromium.json $B/contrib/docker/seccomp-chromium.json
-curl -fsSL -o mybastion.toml $B/contrib/docker/mybastion.toml
-# edit mybastion.toml: at least ssh/rdp/vnc_allowed_networks
-echo "MYBASTION_HOSTNAME=bastion.example.com" > .env
-docker compose pull
+curl -fsSLO https://raw.githubusercontent.com/stevenfoong/my-bastion/main/docker-compose.yml
+echo "MYBASTION_HOSTNAME=bastion.example.com" > .env   # optional
 docker compose up -d
 docker compose logs mybastion     # the first admin API key (shown once)
 ```
@@ -171,11 +166,20 @@ Open `https://<host>:8089` and sign in with that key under "API key".
   clone of the repository with `docker compose build` before `up`. The build
   compiles guacd and My Bastion: allow 15 to 30 minutes and a few GB of
   disk.
+- **The configuration.** The image's own is
+  [`contrib/docker/mybastion.toml`](../contrib/docker/mybastion.toml). On
+  first start the container copies it to `/etc/mybastion/mybastion.toml` in
+  the config volume and runs with it. To change it, copy it out and edit it:
+  `docker compose cp mybastion:/etc/mybastion/mybastion.toml .`, then
+  uncomment the mount in `docker-compose.yml` (read-only, in place of the
+  image's) and run `docker compose up -d`. After later edits,
+  `docker compose restart mybastion`. A new image does not change the copy in
+  the volume; compare yours with the new default after an upgrade.
 - **Networks.** Sessions may only reach the networks in
   `ssh_allowed_networks`, `rdp_allowed_networks` and `vnc_allowed_networks`.
   The default outside Docker is localhost, which inside a container is the
-  container itself, so `contrib/docker/mybastion.toml` lists the private
-  ranges: narrow them to where your machines are.
+  container itself, so the image's configuration lists the private ranges
+  (10/8, 172.16/12, 192.168/16). Narrow them to where your machines are.
 - **HTTPS.** On first start the container makes its own self-signed
   certificate (named by `MYBASTION_HOSTNAME`) in the `mybastion-config`
   volume, for port 8089 and for the link to guacd. Put your own
@@ -197,17 +201,20 @@ Open `https://<host>:8089` and sign in with that key under "API key".
 - **Settings** that are not in `mybastion.toml` go in `.env` next to the
   compose file: `MYBASTION_PORT` (default 8089), `MYBASTION_VERSION`,
   `MYBASTION_HOSTNAME`, and `OIDC_CLIENT_SECRET` for `[oidc]`.
-- **Changing the config:** edit `mybastion.toml`, then
-  `docker compose restart mybastion`. More admin keys:
+- **More admin keys:**
   `docker compose exec mybastion /opt/mybastion/bin/mybastion --config /etc/mybastion/mybastion.toml add-admin --name my-admin`.
 - **Updating:** `docker compose pull && docker compose up -d` (with
   `MYBASTION_VERSION` set, change it first). Building yourself: `git pull`,
   then `docker compose up -d --build`.
 
-The seccomp profile in the compose file lets Chromium's sandbox start,
-which web browser sessions (`[web]`) need: Docker's default profile blocks
-the namespaces the sandbox uses. SSH, RDP and VNC sessions work either way.
-The profile is Docker's default with only that change; see
+Web browser sessions (`[web]`) also need a seccomp profile that lets
+Chromium's sandbox start: Docker's default profile blocks the namespaces
+the sandbox uses. Docker takes seccomp profiles from the host only, so the
+image carries one to copy out
+(`docker compose cp mybastion:/opt/mybastion/seccomp-chromium.json .`);
+then uncomment `security_opt` in `docker-compose.yml` and run
+`docker compose up -d`. SSH, RDP and VNC sessions don't need it. The
+profile is Docker's default with only that change; see
 [Web sessions: Running under Docker](web-sessions.md#running-under-docker).
 
 ### Coming from Guacamole
@@ -235,8 +242,6 @@ Without Compose, the same pieces by hand:
 ```bash
 docker run -d --name mybastion -p 8089:8089 \
   -e MYBASTION_HOSTNAME=bastion.example.com \
-  --security-opt seccomp=contrib/docker/seccomp-chromium.json \
-  -v "$PWD/mybastion.toml:/etc/mybastion/mybastion.toml:ro" \
   -v mybastion-config:/etc/mybastion \
   -v mybastion-data:/var/lib/mybastion \
   -v mybastion-recordings:/var/lib/mybastion/recordings \
@@ -244,8 +249,10 @@ docker run -d --name mybastion -p 8089:8089 \
   ghcr.io/stevenfoong/mybastion:latest
 ```
 
-If no `mybastion.toml` is mounted, the container writes a default one into
-the config volume on first start; its allowed networks are localhost only.
+It runs with the image's own configuration. For one of yours, add
+`-v "$PWD/mybastion.toml:/etc/mybastion/mybastion.toml:ro"`; for web
+sessions, `--security-opt seccomp=seccomp-chromium.json` (both copied out of
+the image as above, with `docker cp`).
 
 ## Option D: RPM package (build from source)
 
