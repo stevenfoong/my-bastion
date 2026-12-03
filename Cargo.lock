@@ -2337,7 +2337,7 @@ dependencies = [
 
 [[package]]
 name = "mybastion"
-version = "1.13.4"
+version = "2.0.0"
 dependencies = [
  "aes",
  "assert_cmd",
