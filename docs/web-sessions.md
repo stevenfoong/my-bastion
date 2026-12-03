@@ -521,7 +521,7 @@ docker run --rm --entrypoint cat ghcr.io/stevenfoong/mybastion:latest /opt/mybas
 docker run -d -p 8089:8089 --security-opt seccomp=seccomp-chromium.json ghcr.io/stevenfoong/mybastion:latest
 ```
 
-In Docker Compose:
+In Docker Compose, `docker-compose.yml` has these lines commented out: copy the profile out of the image (`docker compose cp mybastion:/opt/mybastion/seccomp-chromium.json .`), uncomment them and run `docker compose up -d`:
 
 ```yaml
 services:

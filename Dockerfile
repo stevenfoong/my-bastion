@@ -135,8 +135,10 @@ COPY --from=go-builder /build/mybastion-dbproxy /opt/mybastion/bin/mybastion-dbp
 # Install static web assets
 COPY static/ /opt/mybastion/static/
 
-# Seccomp profile that lets Chromium's sandbox start, for the host to pass to
-# `docker run --security-opt seccomp=...` (see docs/web-sessions.md)
+# Seccomp profile that lets Chromium's sandbox start, for web sessions. Docker
+# takes seccomp profiles from the host only, so it is here to be copied out
+# (docker compose cp mybastion:/opt/mybastion/seccomp-chromium.json .) and
+# passed back with --security-opt seccomp=... (see docs/web-sessions.md).
 COPY contrib/docker/seccomp-chromium.json /opt/mybastion/seccomp-chromium.json
 
 # Library path for guacd
@@ -174,42 +176,10 @@ RUN groupadd -r mybastion && useradd -r -g mybastion -m -d /home/mybastion -s /b
 # entrypoint on first start, in the /etc/mybastion volume: one made here would
 # put the same private key in every copy of the image.
 
-# Default config template (copied to mybastion.toml on first run if not mounted)
-RUN cat > /opt/mybastion/mybastion.toml.default <<'EOF'
-listen_addr = "0.0.0.0:8089"
-guacd_addr = "127.0.0.1:4822"
-recording_path = "/var/lib/mybastion/recordings"
-static_path = "/opt/mybastion/static"
-db_path = "/var/lib/mybastion/mybastion.db"
-session_pending_timeout_secs = 60
-xvnc_path = "Xvnc"
-chromium_path = "chromium"
-display_range_start = 100
-display_range_end = 199
-
-[storage]
-# backend = "vault" keeps connections in [vault] instead
-path = "/var/lib/mybastion/secrets.db"
-kek_source = "file:/etc/mybastion/kek"
-
-[tls]
-cert_path = "/etc/mybastion/tls/cert.pem"
-key_path = "/etc/mybastion/tls/key.pem"
-guacd_cert_path = "/etc/mybastion/tls/cert.pem"
-
-# Inherited session types, off unless switched on here.
-# [web]
-# enabled = true    # headless-Chromium web sessions
-# [spice]
-# enabled = true    # SPICE and Proxmox VE consoles
-
-# VDI Docker desktop containers (uncomment to enable)
-# Requires: -v /var/run/docker.sock:/var/run/docker.sock
-# [vdi]
-# enabled = true
-# idle_timeout_mins = 60
-# home_base = "/opt/mybastion/vdi-homes"
-EOF
+# Default config, copied to /etc/mybastion/mybastion.toml on first start
+# unless one is there (the volume) or mounted. The same file as
+# contrib/docker/mybastion.toml, so the image runs without one of yours.
+COPY contrib/docker/mybastion.toml /opt/mybastion/mybastion.toml.default
 
 # Set ownership so the non-root user can write to runtime dirs.
 # /etc/mybastion is chowned (not recursive) so the entrypoint can create

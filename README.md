@@ -160,23 +160,19 @@ sudo systemctl enable --now mybastion
 
 ### Docker
 
-The image is published as `ghcr.io/stevenfoong/mybastion` (`latest` or a version such as `2.0.0`, amd64 and arm64). Three files from the repository are all a deployment needs:
+The image is published as `ghcr.io/stevenfoong/mybastion` (`latest` or a version such as `2.0.0`, amd64 and arm64) and carries its own configuration, so the compose file is all a deployment needs:
 
 ```bash
 mkdir mybastion && cd mybastion
-B=https://raw.githubusercontent.com/stevenfoong/my-bastion/main
-curl -fsSLO $B/docker-compose.yml
-curl -fsSL --create-dirs -o contrib/docker/seccomp-chromium.json $B/contrib/docker/seccomp-chromium.json
-curl -fsSL -o mybastion.toml $B/contrib/docker/mybastion.toml   # edit: the allowed networks
-echo "MYBASTION_HOSTNAME=bastion.example.com" > .env            # the name in its TLS certificate
-docker compose pull
+curl -fsSLO https://raw.githubusercontent.com/stevenfoong/my-bastion/main/docker-compose.yml
+echo "MYBASTION_HOSTNAME=bastion.example.com" > .env   # optional: the name in its TLS certificate
 docker compose up -d
 docker compose logs mybastion   # the first admin API key, shown once
 ```
 
-Open `https://<host>:8089` and sign in with that key. To update later: `docker compose pull && docker compose up -d`. To pin a version, add `MYBASTION_VERSION=2.0.0` to `.env`.
+Open `https://<host>:8089` and sign in with that key. Sessions may reach the private networks (10/8, 172.16/12, 192.168/16) out of the box. To change that or anything else, copy the configuration out, edit it and mount it read-only: the commented lines in `docker-compose.yml` show how. Web browser sessions also need a seccomp profile, which the image carries for you to copy out; see [Web sessions: Running under Docker](docs/web-sessions.md#running-under-docker).
 
-The seccomp profile lets Chromium's sandbox start for web browser sessions; see [Web sessions: Running under Docker](docs/web-sessions.md#running-under-docker). To build the image yourself instead, run `docker compose build` in a clone of the repository. Settings, volumes, backups and importing from Guacamole: [Installation: Docker](docs/installation.md#option-c-docker).
+To update: `docker compose pull && docker compose up -d`. To pin a version, add `MYBASTION_VERSION=2.0.0` to `.env`. To build the image yourself, run `docker compose build` in a clone of the repository. Settings, volumes, backups and importing from Guacamole: [Installation: Docker](docs/installation.md#option-c-docker).
 
 For VDI support, mount the Docker socket:
 

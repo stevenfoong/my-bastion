@@ -1,15 +1,18 @@
 # My Bastion with Docker Compose. See docs/installation.md (Option C).
 #
-#   cp contrib/docker/mybastion.toml mybastion.toml   # then edit the networks
 #   docker compose up -d
-#   docker compose logs mybastion                    # the first admin API key
+#   docker compose logs mybastion     # the first admin API key
 #
 # Then open https://<host>:8089 (a self-signed certificate until you put your
 # own in place or a reverse proxy in front).
 #
-# The image is pulled from ghcr.io when one is published for
-# MYBASTION_VERSION, and built from this checkout otherwise (or with
-# `docker compose build`). Settings such as MYBASTION_PORT go in .env.
+# The image carries its own configuration (contrib/docker/mybastion.toml:
+# sessions may reach the private networks 10/8, 172.16/12 and 192.168/16).
+# To change it, use the commented lines below. Settings such as
+# MYBASTION_PORT and MYBASTION_HOSTNAME go in .env.
+#
+# The image is pulled from ghcr.io (MYBASTION_VERSION, default latest); in a
+# clone of the repository, `docker compose build` builds it instead.
 
 services:
   mybastion:
@@ -25,19 +28,23 @@ services:
       MYBASTION_HOSTNAME: ${MYBASTION_HOSTNAME:-mybastion}
       # For [oidc] in mybastion.toml: keep the secret in .env.
       OIDC_CLIENT_SECRET: ${OIDC_CLIENT_SECRET:-}
-    security_opt:
-      # Lets Chromium's sandbox start, for web sessions ([web]); SSH, RDP and
-      # VNC work without it.
-      - seccomp=./contrib/docker/seccomp-chromium.json
+    # Web sessions ([web]) only: lets Chromium's sandbox start. Docker reads
+    # seccomp profiles from the host, so copy it out of the image first:
+    #   docker compose cp mybastion:/opt/mybastion/seccomp-chromium.json .
+    # then uncomment, and docker compose up -d. SSH, RDP and VNC don't need it.
+    # security_opt:
+    #   - seccomp=./seccomp-chromium.json
     volumes:
-      # Your configuration, read-only. The container will not start without
-      # it (create it as above).
-      - type: bind
-        source: ./mybastion.toml
-        target: /etc/mybastion/mybastion.toml
-        read_only: true
-        bind:
-          create_host_path: false
+      # Your own configuration, read-only, in place of the image's. Copy the
+      # one it runs with out first and edit it:
+      #   docker compose cp mybastion:/etc/mybastion/mybastion.toml .
+      # then uncomment these lines, and docker compose up -d.
+      # - type: bind
+      #   source: ./mybastion.toml
+      #   target: /etc/mybastion/mybastion.toml
+      #   read_only: true
+      #   bind:
+      #     create_host_path: false
       # The key that unlocks the stored passwords (kek) and the TLS
       # certificate. Losing this volume loses every stored password: back it
       # up, apart from mybastion-data.

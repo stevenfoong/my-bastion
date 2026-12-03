@@ -116,8 +116,10 @@ a phase. Status:
 - `static/` — web UI; `static/guac/` is the Apache Guacamole JS client
 - `install.sh` (Debian 13 from source), `install-release.sh` (tarball),
   `debian/`, `mybastion.spec`, `Dockerfile` + `entrypoint.sh`,
-  `docker-compose.yml` (+ `contrib/docker/mybastion.toml`; the entrypoint
-  makes the kek, the TLS certificate and the first admin key on first start)
+  `docker-compose.yml` (`contrib/docker/mybastion.toml` is the image's own
+  config, copied into the config volume on first start; a mounted file and
+  the seccomp profile are commented opt-ins; the entrypoint makes the kek,
+  the TLS certificate and the first admin key on first start)
 
 ## Installed layout
 
@@ -238,7 +240,8 @@ image in `contrib/vdi-test-image/`).
 - `tests/test_docker_compose.sh` — live (root, docker): `docker-compose.yml`
   as deployed: first start (kek, own TLS cert, admin key), SSH/VNC over
   wss:// with recordings, restart and recreate keep everything, Guacamole
-  import (`MYBASTION_IMAGE=` to reuse a built image)
+  import, the mounted-config and seccomp opt-ins (`MYBASTION_IMAGE=` to
+  reuse a built image)
 - `tests/e2e/` — Playwright specs against the static UI with a stubbed API
 - Remote test machine (Debian 13, Rust and OpenBao installed): see project
   memory for host, key and the `ec2-test.bat` start/stop helper.
