@@ -1,12 +1,11 @@
 <!-- Changed for My Bastion (2026). Derived from sol1/rustguac, Apache-2.0; see NOTICE. -->
 # Migrating from Apache Guacamole
 
-My Bastion can import connections from an Apache Guacamole MySQL/MariaDB database into its Vault-backed connections.
+My Bastion can import connections from an Apache Guacamole MySQL/MariaDB database into its connections, in whichever secret store it uses (the SQLite store by default, or Vault/OpenBao).
 
 ## Prerequisites
 
-- A running Vault/OpenBao instance with `[vault]` configured in `mybastion.toml`
-- `VAULT_SECRET_ID` environment variable set
+- My Bastion's own `mybastion.toml` (the import writes to the store it names; with Vault, `VAULT_SECRET_ID` set)
 - A MySQL/MariaDB dump of your Guacamole database
 
 ## Step 1: Export the Guacamole database
@@ -70,7 +69,7 @@ mybastion --config /etc/mybastion/mybastion.toml \
 | `--file` | (required) | Path to the mysqldump SQL file |
 | `--folder` | `imported` | Target folder in the connections |
 | `--scope` | `shared` | `shared` (visible to all instances) or `instance` (this instance only) |
-| `--dry-run` | off | Preview without writing to Vault |
+| `--dry-run` | off | Preview without writing anything |
 | `--map` | (none) | Rewrite a substring in the credential fields, repeatable; format `FROM=TO`. See [Mapping credential tokens](#mapping-credential-tokens). |
 
 ## What gets imported
@@ -161,4 +160,5 @@ Once imported, connections appear in the connections UI. You can:
 
 - The import is additive: existing entries in the target folder are not deleted or overwritten. If you re-run the import, entries with the same name will be updated.
 - Guacamole user/group permissions are not imported. Use My Bastion's OIDC group mappings and folder `allowed_groups` instead.
-- Credentials (passwords, private keys) are imported into Vault where they are stored encrypted at rest and never touch disk.
+- Credentials (passwords, private keys) are written to the secret store, encrypted at rest (AES-256-GCM in the SQLite store, or Vault's own encryption).
+- With Docker, copy the dump into the container and run the import there; see [Installation: Coming from Guacamole](installation.md#coming-from-guacamole).

@@ -161,9 +161,10 @@ sudo systemctl enable --now mybastion
 ### Docker
 
 ```bash
-docker pull ghcr.io/stevenfoong/mybastion:latest
-docker run --rm --entrypoint cat ghcr.io/stevenfoong/mybastion:latest /opt/mybastion/seccomp-chromium.json > seccomp-chromium.json
-docker run -d -p 8089:8089 --security-opt seccomp=seccomp-chromium.json ghcr.io/stevenfoong/mybastion:latest
+git clone https://github.com/stevenfoong/my-bastion.git && cd my-bastion
+cp contrib/docker/mybastion.toml mybastion.toml   # set the allowed networks
+docker compose up -d
+docker compose logs mybastion                    # the first admin API key
 ```
 
 The seccomp profile lets Chromium's sandbox start for web browser sessions; see [Web sessions: Running under Docker](docs/web-sessions.md#running-under-docker).

@@ -116,7 +116,7 @@ The proxy talks to the core's internal API (`/internal/db/...`) with the
 shared secret in `X-Mybastion-Proxy-Secret`; keep it on the same host or a
 private network.
 
-Build: `cd dbproxy && go build -o mybastion-dbproxy .` (Go 1.25 and a C
+Build: `cd dbproxy && go build -o mybastion-dbproxy .` (Go 1.27.3 or newer, as `go.mod` says, and a C
 compiler, for the parser). `install.sh` builds it when Go is installed.
 
 ## On the Connections page

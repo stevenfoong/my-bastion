@@ -7,7 +7,8 @@ Usage: ws_probe.py HOST:PORT PATH HEADER SECONDS [INSTRUCTION ...]
 Connects to ws://HOST:PORT/PATH with HEADER (e.g. "Authorization: Bearer x"),
 waits a moment (WS_PROBE_DELAY seconds, default 1) for guacd's first
 instructions, sends each INSTRUCTION as its own text message, then prints
-every text message received for SECONDS.
+every text message received for SECONDS. With WS_PROBE_TLS=1 it uses
+wss:// and does not verify the certificate.
 """
 
 import base64
@@ -22,7 +23,15 @@ to_send = sys.argv[5:]
 host, port = addr.rsplit(":", 1)
 
 s = socket.create_connection((host, int(port)), timeout=5)
-key = base64.b64encode(os.urandom(16)).decode()
+if os.environ.get("WS_PROBE_TLS"):
+    # wss:// to a bastion with a self-signed certificate (not verified).
+    import ssl
+
+    ctx = ssl.create_default_context()
+    ctx.check_hostname = False
+    ctx.verify_mode = ssl.CERT_NONE
+    s = ctx.wrap_socket(s, server_hostname=host)
+key =base64.b64encode(os.urandom(16)).decode()
 s.sendall((
     f"GET {path} HTTP/1.1\r\nHost: {addr}\r\nUpgrade: websocket\r\nConnection: Upgrade\r\n"
     f"Sec-WebSocket-Key: {key}\r\nSec-WebSocket-Version: 13\r\n"

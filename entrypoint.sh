@@ -21,6 +21,16 @@ if [ ! -f /etc/mybastion/kek ]; then
     echo "key, /var/lib/mybastion/secrets.db cannot be opened."
 fi
 
+# Self-signed TLS certificate, made on first start so that every install has
+# its own key (MYBASTION_HOSTNAME names it; default: the container's name).
+# Replace cert.pem and key.pem in /etc/mybastion/tls with your own at will.
+if [ ! -f /etc/mybastion/tls/cert.pem ] || [ ! -f /etc/mybastion/tls/key.pem ]; then
+    mkdir -p /etc/mybastion/tls
+    /opt/mybastion/bin/mybastion generate-cert \
+        --hostname "${MYBASTION_HOSTNAME:-$(hostname)}" --out-dir /etc/mybastion/tls
+    chmod 600 /etc/mybastion/tls/key.pem
+fi
+
 # Create an admin API key on first run. mybastion decides what "first run"
 # means: it opens the database named by db_path in the config and creates
 # the admin only if there is none yet. Checking for a database file at a fixed

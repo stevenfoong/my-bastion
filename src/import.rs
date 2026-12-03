@@ -1,5 +1,5 @@
 // Changed for My Bastion (2026). Derived from sol1/rustguac, Apache-2.0; see NOTICE.
-//! Import connections from an Apache Guacamole MySQL dump into the Vault address book.
+//! Import connections from an Apache Guacamole MySQL dump into the connections (the configured secret store: SQLite or Vault).
 //!
 //! Parses `INSERT INTO` statements for `guacamole_connection`,
 //! `guacamole_connection_parameter`, and `guacamole_connection_group` tables,
@@ -282,28 +282,37 @@ pub async fn cmd_import_guacamole(
         return;
     }
 
-    // Connect to Vault
-    let vault_config = match config.vault {
-        Some(ref vc) => vc,
+    // The secret store `serve` uses: SQLite (the default), or Vault.
+    let client = match config.sqlite_storage() {
+        Some(sc) => match crate::store::sqlite_client(&sc) {
+            Ok(c) => {
+                println!("Importing into the SQLite store {}", sc.path.display());
+                c
+            }
+            Err(e) => {
+                eprintln!("Error opening the secret store: {e}");
+                std::process::exit(1);
+            }
+        },
         None => {
-            eprintln!("Error: [vault] section required in config for import");
-            std::process::exit(1);
-        }
-    };
-
-    let secret_id = match vault_config.login_secret("VAULT_SECRET_ID") {
-        Ok(s) => s,
-        Err(e) => {
-            eprintln!("Error: {e}");
-            std::process::exit(1);
-        }
-    };
-
-    let client = match ConnectionStore::open_vault(vault_config, &secret_id).await {
-        Ok(c) => c,
-        Err(e) => {
-            eprintln!("Error connecting to Vault: {}", e);
-            std::process::exit(1);
+            let Some(vault_config) = config.vault.as_ref() else {
+                eprintln!("Error: no secret store configured ([storage] or [vault])");
+                std::process::exit(1);
+            };
+            let secret_id = match vault_config.login_secret("VAULT_SECRET_ID") {
+                Ok(s) => s,
+                Err(e) => {
+                    eprintln!("Error: {e}");
+                    std::process::exit(1);
+                }
+            };
+            match ConnectionStore::open_vault(vault_config, &secret_id).await {
+                Ok(c) => c,
+                Err(e) => {
+                    eprintln!("Error connecting to Vault: {}", e);
+                    std::process::exit(1);
+                }
+            }
         }
     };
 

@@ -54,3 +54,7 @@ rpm/staging/
 
 # Local EC2 test machine start/stop script (account-specific)
 ec2-test.bat
+
+# Docker Compose deployment files (docker-compose.yml reads them)
+/mybastion.toml
+/.env

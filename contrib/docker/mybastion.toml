@@ -1,0 +1,53 @@
+# My Bastion configuration for Docker Compose (see docker-compose.yml).
+# Copy it next to docker-compose.yml as mybastion.toml and edit it:
+#   cp contrib/docker/mybastion.toml mybastion.toml
+# Every key is documented in mybastion.example.toml and docs/configuration.md.
+# Restart after a change: docker compose restart mybastion
+
+listen_addr = "0.0.0.0:8089"
+guacd_addr = "127.0.0.1:4822"
+recording_path = "/var/lib/mybastion/recordings"
+static_path = "/opt/mybastion/static"
+db_path = "/var/lib/mybastion/mybastion.db"
+
+# Which machines sessions may reach. Inside a container "localhost" is the
+# container itself, so list the networks your servers and desktops are in
+# (narrower is safer).
+ssh_allowed_networks = ["10.0.0.0/8", "172.16.0.0/12", "192.168.0.0/16"]
+rdp_allowed_networks = ["10.0.0.0/8", "172.16.0.0/12", "192.168.0.0/16"]
+vnc_allowed_networks = ["10.0.0.0/8", "172.16.0.0/12", "192.168.0.0/16"]
+
+# Behind a reverse proxy: its address, so the audit log and IP rules see the
+# real client address (from X-Forwarded-For).
+# trusted_proxies = ["172.16.0.0/12"]
+
+# Connections and their passwords: an encrypted SQLite store. The key
+# (/etc/mybastion/kek) is made on first start in the mybastion-config volume;
+# keep that volume, and back it up apart from mybastion-data.
+[storage]
+path = "/var/lib/mybastion/secrets.db"
+kek_source = "file:/etc/mybastion/kek"
+
+# HTTPS on 8089 with a self-signed certificate made on first start (in the
+# config volume; replace tls/cert.pem and tls/key.pem there with your own,
+# or put a reverse proxy in front). The same certificate secures the link to
+# guacd inside the container.
+[tls]
+cert_path = "/etc/mybastion/tls/cert.pem"
+key_path = "/etc/mybastion/tls/key.pem"
+guacd_cert_path = "/etc/mybastion/tls/cert.pem"
+
+# Single sign-on. Without it, people sign in with an API key (the first admin
+# key is printed in the logs on first start: docker compose logs mybastion).
+# Put the secret in .env as OIDC_CLIENT_SECRET=..., not here.
+# [oidc]
+# issuer_url = "https://login.example.com/realms/main"
+# client_id = "mybastion"
+# redirect_uri = "https://bastion.example.com/auth/callback"
+# groups_claim = "groups"
+
+# Inherited session types, off unless switched on here.
+# [web]
+# enabled = true    # headless-Chromium web sessions
+# [spice]
+# enabled = true    # SPICE and Proxmox VE consoles
