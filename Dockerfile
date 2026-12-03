@@ -90,7 +90,8 @@ RUN cargo build --release
 # ---------------------------------------------------------------------------
 # Stage 2b: Build the database proxy (Go, cgo for the PostgreSQL parser)
 # ---------------------------------------------------------------------------
-FROM golang:1.25-bookworm AS go-builder
+# Keep in step with the go line in dbproxy/go.mod (the TiDB parser needs 1.27.3+).
+FROM golang:1.27-bookworm AS go-builder
 
 WORKDIR /build
 COPY dbproxy/ ./
@@ -169,8 +170,9 @@ RUN mkdir -p /etc/chromium/policies/managed && \
 # Create non-root user with a real home directory (Chromium crashpad needs it)
 RUN groupadd -r mybastion && useradd -r -g mybastion -m -d /home/mybastion -s /bin/sh mybastion
 
-# Generate self-signed cert for guacd TLS (internal loopback encryption)
-RUN /opt/mybastion/bin/mybastion generate-cert --hostname localhost --out-dir /etc/mybastion/tls
+# The self-signed TLS certificate (HTTPS and the link to guacd) is made by the
+# entrypoint on first start, in the /etc/mybastion volume: one made here would
+# put the same private key in every copy of the image.
 
 # Default config template (copied to mybastion.toml on first run if not mounted)
 RUN cat > /opt/mybastion/mybastion.toml.default <<'EOF'

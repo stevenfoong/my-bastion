@@ -140,90 +140,103 @@ The `mybastion` service loads environment variables from `/etc/mybastion/env` vi
 
 ## Option C: Docker
 
-Pre-built images are available on [Docker Hub](https://github.com/stevenfoong/my-bastion/pkgs/container/mybastion):
+The image holds everything: guacd (built from source with `patches/`), My
+Bastion and the database proxy, on Debian 13 (trixie-slim), running as the
+unprivileged `mybastion` user.
+
+### Docker Compose (recommended)
+
+`docker-compose.yml` in the repository root is ready to use:
 
 ```bash
-docker pull ghcr.io/stevenfoong/mybastion:latest
-docker run --rm --entrypoint cat ghcr.io/stevenfoong/mybastion:latest /opt/mybastion/seccomp-chromium.json > seccomp-chromium.json
-docker run -d -p 8089:8089 --security-opt seccomp=seccomp-chromium.json ghcr.io/stevenfoong/mybastion:latest
+git clone https://github.com/stevenfoong/my-bastion.git
+cd my-bastion
+cp contrib/docker/mybastion.toml mybastion.toml
+# edit mybastion.toml: at least ssh/rdp/vnc_allowed_networks
+docker compose up -d
+docker compose logs mybastion     # the first admin API key (shown once)
 ```
 
-The seccomp profile lets Chromium's sandbox start, which web browser sessions need. Docker's default profile blocks the namespaces the sandbox uses, so without it every web session fails; SSH, RDP and VNC sessions work either way. The profile is Docker's default with only that change. See [Web sessions: Running under Docker](web-sessions.md#running-under-docker) for what it allows and the alternatives.
+Open `https://<host>:8089` and sign in with that key under "API key".
 
-To build from source instead:
+- **The image.** Compose pulls `ghcr.io/stevenfoong/mybastion:latest` (or
+  `MYBASTION_VERSION`) when a release has published one, and builds it from
+  the checkout otherwise. To build from your checkout on purpose:
+  `docker compose build`. The build compiles guacd and My Bastion: allow 15
+  to 30 minutes and a few GB of disk.
+- **Networks.** Sessions may only reach the networks in
+  `ssh_allowed_networks`, `rdp_allowed_networks` and `vnc_allowed_networks`.
+  The default outside Docker is localhost, which inside a container is the
+  container itself, so `contrib/docker/mybastion.toml` lists the private
+  ranges: narrow them to where your machines are.
+- **HTTPS.** On first start the container makes its own self-signed
+  certificate (named by `MYBASTION_HOSTNAME`) in the `mybastion-config`
+  volume, for port 8089 and for the link to guacd. Put your own
+  `cert.pem`/`key.pem` there, or a reverse proxy in front (proxy to
+  `https://<host>:8089`, with WebSocket upgrades; see
+  [Reverse proxies](reverse-proxies.md)) and set `trusted_proxies`.
+- **Volumes.** Keep them: `docker compose down` keeps volumes,
+  `docker compose down -v` deletes them.
+
+  | Volume | Holds |
+  |---|---|
+  | `mybastion-config` | `/etc/mybastion`: the key that unlocks stored passwords (`kek`) and the TLS certificate. Without it, the stored passwords cannot be read. |
+  | `mybastion-data` | users, sessions, the audit log, and the encrypted connections (`secrets.db`) |
+  | `mybastion-recordings` | session recordings |
+  | `mybastion-drives` | file-transfer drives |
+
+  Back up `mybastion-config` and `mybastion-data`, and keep the two apart:
+  the key and the data it unlocks should not sit in one backup.
+- **Settings** that are not in `mybastion.toml` go in `.env` next to the
+  compose file: `MYBASTION_PORT` (default 8089), `MYBASTION_VERSION`,
+  `MYBASTION_HOSTNAME`, and `OIDC_CLIENT_SECRET` for `[oidc]`.
+- **Changing the config:** edit `mybastion.toml`, then
+  `docker compose restart mybastion`. More admin keys:
+  `docker compose exec mybastion /opt/mybastion/bin/mybastion --config /etc/mybastion/mybastion.toml add-admin --name my-admin`.
+- **Updating:** `git pull`, then `docker compose up -d --build` (or
+  `docker compose pull && docker compose up -d` for a published image).
+
+The seccomp profile in the compose file lets Chromium's sandbox start,
+which web browser sessions (`[web]`) need: Docker's default profile blocks
+the namespaces the sandbox uses. SSH, RDP and VNC sessions work either way.
+The profile is Docker's default with only that change; see
+[Web sessions: Running under Docker](web-sessions.md#running-under-docker).
+
+### Coming from Guacamole
+
+My Bastion runs its own guacd inside the container, so it can run next to an
+existing Guacamole without touching it. To bring the Guacamole connections
+over, dump its connection tables and import them (see [Migration](migration.md)):
+
+```bash
+mysqldump -u guacamole_user -p guacamole_db \
+  guacamole_connection guacamole_connection_parameter guacamole_connection_group \
+  > guacamole-dump.sql
+docker compose cp guacamole-dump.sql mybastion:/tmp/guacamole-dump.sql
+docker compose exec mybastion /opt/mybastion/bin/mybastion \
+  --config /etc/mybastion/mybastion.toml \
+  import-guacamole --file /tmp/guacamole-dump.sql --folder guacamole --dry-run
+```
+
+Run it again without `--dry-run` to write the connections.
+
+### docker run
+
+Without Compose, the same pieces by hand:
 
 ```bash
 docker build -t mybastion .
-docker run -d -p 8089:8089 --security-opt seccomp=contrib/docker/seccomp-chromium.json mybastion
+docker run -d --name mybastion -p 8089:8089 \
+  --security-opt seccomp=contrib/docker/seccomp-chromium.json \
+  -v "$PWD/mybastion.toml:/etc/mybastion/mybastion.toml:ro" \
+  -v mybastion-config:/etc/mybastion \
+  -v mybastion-data:/var/lib/mybastion \
+  -v mybastion-recordings:/var/lib/mybastion/recordings \
+  mybastion
 ```
 
-The Docker image:
-- Uses a multi-stage build (Debian 13 trixie-slim runtime)
-- Builds guacd from source with patches applied
-- Generates a self-signed TLS certificate at build time
-- Enables TLS between My Bastion and guacd by default
-- Exposes HTTP on port 8089 (put a reverse proxy in front for HTTPS)
-- Runs as the unprivileged `mybastion` user, with Chromium's sandbox enabled
-- Includes the seccomp profile for web sessions at `/opt/mybastion/seccomp-chromium.json`
-
-### API key setup
-
-On first run (when no database exists), the container automatically generates an admin API key and prints it to the logs:
-
-```bash
-docker logs mybastion
-```
-
-Save the printed key — it is only shown once. To generate additional keys later:
-
-```bash
-docker exec mybastion /opt/mybastion/bin/mybastion \
-    --config /etc/mybastion/mybastion.toml add-admin --name my-admin
-```
-
-### Customizing the configuration
-
-To persist config changes across container restarts, bind-mount a local `mybastion.toml` into the container:
-
-1. **Copy the default config** from the image:
-
-```bash
-docker run --rm --entrypoint cat ghcr.io/stevenfoong/mybastion:latest /opt/mybastion/mybastion.toml.default > mybastion.toml
-```
-
-2. **Edit** `mybastion.toml` as needed (see [Configuration](configuration.md)):
-
-```toml
-# Example: allow SSH to private networks
-ssh_allowed_networks = ["127.0.0.0/8", "::1/128", "10.0.0.0/8", "172.16.0.0/12", "192.168.0.0/16"]
-```
-
-3. **Mount it** in your Docker Compose file or `docker run` command (see below).
-
-If no config file is mounted, the container uses a built-in default on first start.
-
-### Docker Compose example
-
-```yaml
-services:
-  mybastion:
-    image: ghcr.io/stevenfoong/mybastion:latest
-    ports:
-      - "8089:8089"
-    security_opt:
-      # Lets Chromium's sandbox start for web sessions (see Option C above)
-      - seccomp=./seccomp-chromium.json
-    volumes:
-      - ./mybastion.toml:/etc/mybastion/mybastion.toml
-      - mybastion-data:/var/lib/mybastion
-      - mybastion-recordings:/var/lib/mybastion/recordings
-    environment:
-      - RUST_LOG=info
-
-volumes:
-  mybastion-data:
-  mybastion-recordings:
-```
+If no `mybastion.toml` is mounted, the container writes a default one into
+the config volume on first start; its allowed networks are localhost only.
 
 ## Option D: RPM package (build from source)
 

@@ -1,0 +1,56 @@
+# My Bastion with Docker Compose. See docs/installation.md (Option C).
+#
+#   cp contrib/docker/mybastion.toml mybastion.toml   # then edit the networks
+#   docker compose up -d
+#   docker compose logs mybastion                    # the first admin API key
+#
+# Then open https://<host>:8089 (a self-signed certificate until you put your
+# own in place or a reverse proxy in front).
+#
+# The image is pulled from ghcr.io when one is published for
+# MYBASTION_VERSION, and built from this checkout otherwise (or with
+# `docker compose build`). Settings such as MYBASTION_PORT go in .env.
+
+services:
+  mybastion:
+    image: ghcr.io/stevenfoong/mybastion:${MYBASTION_VERSION:-latest}
+    build: .
+    container_name: mybastion
+    restart: unless-stopped
+    ports:
+      - "${MYBASTION_PORT:-8089}:8089"
+    environment:
+      RUST_LOG: ${RUST_LOG:-info}
+      # The name in the self-signed certificate made on first start.
+      MYBASTION_HOSTNAME: ${MYBASTION_HOSTNAME:-mybastion}
+      # For [oidc] in mybastion.toml: keep the secret in .env.
+      OIDC_CLIENT_SECRET: ${OIDC_CLIENT_SECRET:-}
+    security_opt:
+      # Lets Chromium's sandbox start, for web sessions ([web]); SSH, RDP and
+      # VNC work without it.
+      - seccomp=./contrib/docker/seccomp-chromium.json
+    volumes:
+      # Your configuration, read-only. The container will not start without
+      # it (create it as above).
+      - type: bind
+        source: ./mybastion.toml
+        target: /etc/mybastion/mybastion.toml
+        read_only: true
+        bind:
+          create_host_path: false
+      # The key that unlocks the stored passwords (kek) and the TLS
+      # certificate. Losing this volume loses every stored password: back it
+      # up, apart from mybastion-data.
+      - mybastion-config:/etc/mybastion
+      # Users, sessions, audit log, and the encrypted connections (secrets.db).
+      - mybastion-data:/var/lib/mybastion
+      # Session recordings.
+      - mybastion-recordings:/var/lib/mybastion/recordings
+      # File-transfer drives.
+      - mybastion-drives:/opt/mybastion/drives
+
+volumes:
+  mybastion-config:
+  mybastion-data:
+  mybastion-recordings:
+  mybastion-drives:

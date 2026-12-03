@@ -80,7 +80,7 @@ a phase. Status:
 - `src/telegram.rs` — Telegram bot (long polling, link codes, Approve/Deny
   buttons, message edits); `telegram::notify(request_id)` after any request
   change. Decisions from the web and the bot share `policy::decide_request`
-- `dbproxy/` — `mybastion-dbproxy` (Go 1.25, `pgx`/`pgproto3`,
+- `dbproxy/` — `mybastion-dbproxy` (Go 1.27.3+, as `go.mod` says; `pgx`/`pgproto3`,
   `pg_query_go`): `proxy.go` (TLS, token as password, relay; checks Query
   and Parse), `classify.go` (statement classes), `core.go` (internal API
   client), `mysql.go` (MySQL/MariaDB: handshake, token in clear inside
@@ -115,7 +115,9 @@ a phase. Status:
 - `src/browser.rs`, `src/vdi/`, `src/pve.rs` — web, VDI, Proxmox sessions
 - `static/` — web UI; `static/guac/` is the Apache Guacamole JS client
 - `install.sh` (Debian 13 from source), `install-release.sh` (tarball),
-  `debian/`, `mybastion.spec`, `Dockerfile` + `entrypoint.sh`
+  `debian/`, `mybastion.spec`, `Dockerfile` + `entrypoint.sh`,
+  `docker-compose.yml` (+ `contrib/docker/mybastion.toml`; the entrypoint
+  makes the kek, the TLS certificate and the first admin key on first start)
 
 ## Installed layout
 
@@ -229,6 +231,10 @@ image in `contrib/vdi-test-image/`).
 - `tests/test_storage_openbao.sh` — live: Vault → SQLite → Vault migration
   against a dev-mode OpenBao (`bao` on PATH); documents must match
 - `tests/test_browser_session.sh` — Xvnc + Chromium renders non-black pixels
+- `tests/test_docker_compose.sh` — live (root, docker): `docker-compose.yml`
+  as deployed: first start (kek, own TLS cert, admin key), SSH/VNC over
+  wss:// with recordings, restart and recreate keep everything, Guacamole
+  import (`MYBASTION_IMAGE=` to reuse a built image)
 - `tests/e2e/` — Playwright specs against the static UI with a stubbed API
 - Remote test machine (Debian 13, Rust and OpenBao installed): see project
   memory for host, key and the `ec2-test.bat` start/stop helper.
