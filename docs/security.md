@@ -264,7 +264,7 @@ Policies applied:
 
 ### Per-entry domain allowlisting
 
-Connections entries can specify an `allowed_domains` list. When set, Chromium can only reach those domains (plus localhost). All other domains are blocked via Chromium's `--host-rules` flag, which prevents DNS resolution for non-allowed hosts.
+Connections entries can specify an `allowed_domains` list. When set, Chromium can only reach those domains and their subdomains (plus the session's own SSH-tunnel address, if it has jump hosts). Every other host, IP addresses and localhost included, is blocked via Chromium's `--host-rules` flag; the session runs in kiosk mode and WebRTC cannot use UDP. See [Web sessions: Domain allowlisting](web-sessions.md#domain-allowlisting).
 
 Subdomains are automatically included — adding `example.com` allows `*.example.com` as well.
 

@@ -2,6 +2,7 @@
 //! Process lifecycle manager for Xvnc + Chromium browser sessions.
 
 use std::collections::HashSet;
+use std::net::IpAddr;
 use std::path::{Path, PathBuf};
 use std::sync::Mutex;
 use tokio::net::TcpStream;
@@ -96,6 +97,10 @@ impl BrowserManager {
     /// `--remote-debugging-port` so login scripts can connect via DevTools Protocol.
     /// If `autofill_credentials` is provided, pre-populates Chromium's Login Data
     /// SQLite before launch so autofill works natively on matching forms.
+    /// With `allowed_domains`, the browser reaches only those (see
+    /// [`host_rules`]) plus `tunnel`, the loopback address of the session's
+    /// SSH tunnel, and runs in kiosk mode.
+    #[allow(clippy::too_many_arguments)]
     pub async fn spawn(
         &self,
         url: &str,
@@ -104,6 +109,7 @@ impl BrowserManager {
         need_cdp: bool,
         autofill_credentials: Option<&[(String, String, String)]>,
         allowed_domains: Option<&[String]>,
+        tunnel: Option<IpAddr>,
     ) -> Result<BrowserSession, BrowserError> {
         let display_num = self.display_allocator.allocate().ok_or_else(|| {
             tracing::error!(
@@ -163,6 +169,13 @@ impl BrowserManager {
                     "Pre-populated Chromium Login Data with {} credential(s)",
                     creds.len()
                 );
+            }
+        }
+
+        // A restricted session keeps WebRTC off UDP (see restrict_webrtc).
+        if host_rules(allowed_domains, tunnel).is_some() {
+            if let Err(e) = restrict_webrtc(&profile_dir) {
+                tracing::warn!(error = %e, "Could not restrict WebRTC in the browser profile");
             }
         }
 
@@ -259,8 +272,15 @@ impl BrowserManager {
         let user_data_dir = format!("--user-data-dir={}", profile_dir.display());
         let cdp_arg = cdp_port.map(|p| format!("--remote-debugging-port={}", p));
 
+        let host_rules_arg = host_rules(allowed_domains, tunnel);
         let mut chromium_args = vec![
-            "--start-fullscreen",
+            // Restricted sessions run in kiosk mode: no address bar, tabs or
+            // F11 to leave it. The host rules below are what stop other sites.
+            if host_rules_arg.is_some() {
+                "--kiosk"
+            } else {
+                "--start-fullscreen"
+            },
             "--no-first-run",
             "--noerrdialogs",
             "--disable-infobars",
@@ -289,27 +309,8 @@ impl BrowserManager {
             chromium_args.push(arg);
         }
 
-        // Per-session domain allowlist via --host-rules.
-        // Maps all hosts to a non-routable address except the allowed ones.
+        // Per-session domain allowlist via --host-rules (see host_rules).
         // Also adds --enable-automation to suppress the "unsupported flag" infobar.
-        let host_rules_arg = allowed_domains.and_then(|domains| {
-            if domains.is_empty() {
-                return None;
-            }
-            let mut rules = String::from("MAP * ~NOTFOUND");
-            for domain in domains {
-                let d = domain.trim();
-                if d.is_empty() {
-                    continue;
-                }
-                rules.push_str(&format!(", EXCLUDE {}", d));
-                if !d.starts_with("*.") {
-                    rules.push_str(&format!(", EXCLUDE *.{}", d));
-                }
-            }
-            rules.push_str(", EXCLUDE localhost, EXCLUDE 127.0.0.1");
-            Some(format!("--host-rules={}", rules))
-        });
         if let Some(ref arg) = host_rules_arg {
             chromium_args.push(arg);
             // Suppress the "unsupported command-line flag" infobar.
@@ -636,6 +637,26 @@ fn encrypt_chromium_password(plaintext: &str) -> Result<Vec<u8>, String> {
     Ok(blob)
 }
 
+/// WebRTC opens its own UDP sockets, which `--host-rules` does not cover: a
+/// page could still send packets to any address. Set the profile's WebRTC
+/// policy to use UDP only through a proxy (there is none), keeping whatever
+/// else the profile's Preferences already hold.
+fn restrict_webrtc(profile_dir: &Path) -> Result<(), String> {
+    let default_dir = profile_dir.join("Default");
+    std::fs::create_dir_all(&default_dir).map_err(|e| format!("create Default dir: {}", e))?;
+    let prefs_path = default_dir.join("Preferences");
+    let mut prefs: serde_json::Value = std::fs::read_to_string(&prefs_path)
+        .ok()
+        .and_then(|s| serde_json::from_str(&s).ok())
+        .unwrap_or_else(|| serde_json::json!({}));
+    prefs["webrtc"] = serde_json::json!({
+        "ip_handling_policy": "disable_non_proxied_udp",
+        "multiple_routes_enabled": false,
+        "nonproxied_udp_enabled": false
+    });
+    std::fs::write(&prefs_path, prefs.to_string()).map_err(|e| format!("write Preferences: {}", e))
+}
+
 /// Pre-populate Chromium's Login Data SQLite with credentials for autofill.
 ///
 /// Creates the `{profile_dir}/Default/Login Data` SQLite database with the
@@ -850,9 +871,70 @@ impl std::fmt::Display for BrowserError {
     }
 }
 
+/// The `--host-rules` argument for a session restricted to `allowed`: every
+/// host fails to resolve except the allowed domains (each with its
+/// subdomains) and `tunnel`, the session's own SSH-tunnel address. IP
+/// literals, `localhost` and 127.0.0.1 are hosts like any other, so a page
+/// cannot reach services on the bastion itself unless an admin lists them.
+/// None when `allowed` names nothing: the session is not restricted.
+fn host_rules(allowed: Option<&[String]>, tunnel: Option<IpAddr>) -> Option<String> {
+    let domains: Vec<&str> = allowed?
+        .iter()
+        .map(|d| d.trim())
+        .filter(|d| !d.is_empty())
+        .collect();
+    if domains.is_empty() {
+        return None;
+    }
+    let mut rules = String::from("MAP * ~NOTFOUND");
+    for d in domains {
+        rules.push_str(&format!(", EXCLUDE {}", d));
+        if !d.starts_with("*.") && d.parse::<IpAddr>().is_err() {
+            rules.push_str(&format!(", EXCLUDE *.{}", d));
+        }
+    }
+    if let Some(ip) = tunnel {
+        rules.push_str(&format!(", EXCLUDE {}", ip));
+    }
+    Some(format!("--host-rules={}", rules))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    fn d(v: &[&str]) -> Vec<String> {
+        v.iter().map(|s| s.to_string()).collect()
+    }
+
+    #[test]
+    fn host_rules_allow_only_the_listed_domains() {
+        let r = host_rules(Some(&d(&["example.com", " ", "*.cdn.net"])), None).unwrap();
+        assert_eq!(
+            r,
+            "--host-rules=MAP * ~NOTFOUND, EXCLUDE example.com, EXCLUDE *.example.com, EXCLUDE *.cdn.net"
+        );
+        // Localhost is no longer let through behind the admin's back.
+        assert!(!r.contains("localhost") && !r.contains("127.0.0.1"));
+    }
+
+    #[test]
+    fn host_rules_add_the_tunnel_address_and_no_subdomains_for_ips() {
+        let tunnel: IpAddr = "127.45.6.7".parse().unwrap();
+        let r = host_rules(Some(&d(&["10.0.0.5"])), Some(tunnel)).unwrap();
+        assert_eq!(
+            r,
+            "--host-rules=MAP * ~NOTFOUND, EXCLUDE 10.0.0.5, EXCLUDE 127.45.6.7"
+        );
+    }
+
+    #[test]
+    fn no_allowed_domains_means_no_host_rules() {
+        let tunnel: IpAddr = "127.45.6.7".parse().unwrap();
+        assert_eq!(host_rules(None, Some(tunnel)), None);
+        assert_eq!(host_rules(Some(&d(&[])), None), None);
+        assert_eq!(host_rules(Some(&d(&["", "  "])), None), None);
+    }
 
     #[test]
     fn test_encrypt_chromium_password_v10_prefix() {

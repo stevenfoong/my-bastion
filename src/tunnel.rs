@@ -1,3 +1,4 @@
+// Changed for My Bastion (2026). Derived from sol1/rustguac, Apache-2.0; see NOTICE.
 //! SSH tunnel (jump host / bastion) support.
 //!
 //! Creates an SSH connection to a jump host, then for each incoming local TCP
@@ -11,7 +12,7 @@ use russh::client;
 use russh::keys::key::PrivateKeyWithHashAlg;
 use russh::keys::{HashAlg, PublicKeyOrCertificate};
 use serde::{Deserialize, Serialize};
-use std::net::SocketAddr;
+use std::net::{Ipv4Addr, SocketAddr};
 use std::sync::Arc;
 use tokio::net::TcpListener;
 use tokio::sync::Mutex;
@@ -386,6 +387,14 @@ pub(crate) async fn connect_authenticated(
     Ok(handle)
 }
 
+/// A random address in 127.0.0.0/8 other than 127.0.0.1. Linux answers on
+/// the whole range, so each tunnel listener can have an address no other
+/// local service uses.
+fn loopback_addr() -> Ipv4Addr {
+    let b = *uuid::Uuid::new_v4().as_bytes();
+    Ipv4Addr::new(127, 1 + b[0] % 254, 1 + b[1] % 254, 1 + b[2] % 254)
+}
+
 /// Start an SSH tunnel. Returns the tunnel handle with the local address.
 pub async fn start(config: TunnelConfig, hop_index: usize) -> Result<SshTunnel, TunnelError> {
     let jump_addr = format!("{}:{}", config.jump_host, config.jump_port);
@@ -399,10 +408,18 @@ pub async fn start(config: TunnelConfig, hop_index: usize) -> Result<SshTunnel, 
     )
     .await?;
 
-    // Bind a local TCP listener on an OS-assigned port
-    let listener = TcpListener::bind("127.0.0.1:0").await.map_err(|e| {
-        TunnelError::Bind(hop_index, format!("failed to bind local listener: {}", e))
-    })?;
+    // Bind a local TCP listener on an OS-assigned port, at a loopback address
+    // of its own: a web session's browser is then allowed this one address
+    // and nothing else on localhost (see browser::host_rules).
+    let listener = match TcpListener::bind((loopback_addr(), 0)).await {
+        Ok(l) => l,
+        Err(e) => {
+            tracing::warn!("SSH tunnel: no own loopback address ({e}); using 127.0.0.1");
+            TcpListener::bind("127.0.0.1:0").await.map_err(|e| {
+                TunnelError::Bind(hop_index, format!("failed to bind local listener: {}", e))
+            })?
+        }
+    };
     let local_addr = listener
         .local_addr()
         .map_err(|e| TunnelError::Bind(hop_index, format!("failed to get local address: {}", e)))?;
@@ -497,4 +514,18 @@ async fn tunnel_task(
 
     // Dropping the handle closes the SSH session
     tracing::debug!("SSH tunnel task exiting");
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn loopback_addr_is_loopback_and_never_127_0_0_1() {
+        for _ in 0..1000 {
+            let a = loopback_addr();
+            assert!(a.is_loopback());
+            assert_ne!(a, Ipv4Addr::LOCALHOST);
+        }
+    }
 }
