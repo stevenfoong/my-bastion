@@ -3,7 +3,7 @@
 
 **Off by default.** Turn web sessions on with `[web] enabled = true` in `mybastion.toml` (see [Configuration](configuration.md#web-and-spice-sections)).
 
-Web browser sessions give users a full Chromium browser running on the server, streamed to their own browser via the Guacamole protocol. Each session spawns a headless Xvnc display with Chromium in kiosk mode — the user sees and interacts with a real browser without installing anything locally.
+Web browser sessions give users a full Chromium browser running on the server, streamed to their own browser via the Guacamole protocol. Each session spawns a headless Xvnc display with Chromium full screen (in kiosk mode when the entry restricts it to some domains) — the user sees and interacts with a real browser without installing anything locally.
 
 This is useful for:
 
@@ -29,7 +29,7 @@ guacd
     ▼
 Xvnc (virtual display :100–:199)
     │
-    └── Chromium (kiosk mode, isolated profile)
+    └── Chromium (full screen, isolated profile)
             │
             └── https://target-app.example.com
 ```
@@ -149,7 +149,15 @@ In the connections entry editor, the **Autofill** section provides a visual buil
 
 ## Domain allowlisting
 
-Each connections entry can specify an `allowed_domains` list to restrict which websites the browser can reach. This is enforced inside Chromium via the `--host-rules` flag, which blocks DNS resolution for non-allowed domains.
+Each connections entry can specify an `allowed_domains` list to restrict which websites the browser can reach. This is enforced inside Chromium via the `--host-rules` flag: every other host fails to resolve, for anything the browser loads — pages, iframes, images, scripts, `fetch`/XHR, WebSockets, popups, redirects and URLs the user types. IP addresses count as hosts too, so `http://10.0.0.5/` is blocked unless listed.
+
+When an entry has `allowed_domains`, the session is also locked down further:
+
+- **Kiosk mode**: no address bar, tabs or F11 to leave full screen. (Typing a URL would not get past the host rules anyway; kiosk mode just takes the controls away.)
+- **No localhost**: `localhost`, `127.0.0.1` and `[::1]` are blocked like any other host, so a page cannot reach services on the bastion itself (its API, a local Vault/OpenBao, the debugging port of a login-script session). List them in `allowed_domains` if a session really needs them.
+- **WebRTC without UDP**: WebRTC opens its own sockets, which the host rules do not cover, so the session's profile allows WebRTC only through a proxy (there is none). Pages cannot send UDP packets anywhere; video calls inside a restricted session will not work.
+
+`tests/test_web_lockdown.sh` checks all of this against a real session.
 
 ### Configuring allowed domains
 
@@ -160,7 +168,7 @@ example.com
 cdn.example.com
 ```
 
-Subdomains are automatically included — adding `example.com` also allows `*.example.com`. Localhost (`127.0.0.1`) is always allowed.
+Subdomains are automatically included — adding `example.com` also allows `*.example.com`. The restriction is by host, not by path: any page on an allowed host can be opened. Include the start URL's host in the list, or the session opens on an error page.
 
 ### Two-layer restriction
 
@@ -471,9 +479,9 @@ Web sessions support [multi-hop SSH tunnel chains](overview.md#ssh-tunnel--jump-
 
 1. An SSH tunnel chain is established through the bastion hosts
 2. The final hop forwards to the URL's host and port
-3. The URL is rewritten to `{scheme}://127.0.0.1:{tunnel_port}{path}` before being passed to Chromium
+3. The URL is rewritten to `{scheme}://{tunnel_address}:{tunnel_port}{path}` before being passed to Chromium. Each tunnel listens on a loopback address of its own (a random one in `127.0.0.0/8`, never `127.0.0.1`); a session with `allowed_domains` is allowed that one address, not the rest of localhost
 
-**Note:** HTTPS targets will show certificate warnings when tunnelled, because the hostname changes from the original to `127.0.0.1`. The original URL is still displayed in the session list.
+**Note:** HTTPS targets will show certificate warnings when tunnelled, because the hostname changes from the original to the tunnel's loopback address. The original URL is still displayed in the session list.
 
 ## Chromium security hardening
 
@@ -629,4 +637,4 @@ When creating entries via the Vault connections (UI or API), the same fields are
 - This appears when `allowed_domains` is set, because `--enable-automation` is used to suppress a different infobar about `--host-rules`. The banner is cosmetic and does not affect functionality.
 
 **Certificate errors when using SSH tunnels:**
-- Expected behaviour. When tunnelling, the URL is rewritten to `127.0.0.1:{port}`, which won't match the target's TLS certificate. The user can click through the warning or use HTTP if the tunnel is trusted.
+- Expected behaviour. When tunnelling, the URL is rewritten to the tunnel's loopback address and port, which won't match the target's TLS certificate. The user can click through the warning or use HTTP if the tunnel is trusted.

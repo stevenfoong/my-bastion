@@ -2005,12 +2005,9 @@ impl SessionManager {
                 } else {
                     parsed.path().to_string()
                 };
-                let rewritten = format!(
-                    "{}://127.0.0.1:{}{}",
-                    scheme,
-                    final_addr.port(),
-                    path_and_query,
-                );
+                // The tunnel's own loopback address (see tunnel::start): a
+                // restricted browser is allowed that one address.
+                let rewritten = format!("{}://{}{}", scheme, final_addr, path_and_query);
                 tracing::info!(
                     session_id = %session_id,
                     original_url = %url.as_ref().unwrap(),
@@ -2040,6 +2037,7 @@ impl SessionManager {
                     need_cdp,
                     autofill_creds.as_deref(),
                     req.allowed_domains.as_deref(),
+                    ssh_tunnels.as_ref().map(|(_, addr)| addr.ip()),
                 )
                 .await
                 .map_err(|e| SessionError::BrowserSpawn(e.to_string()))?;

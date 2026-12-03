@@ -231,6 +231,10 @@ image in `contrib/vdi-test-image/`).
 - `tests/test_storage_openbao.sh` — live: Vault → SQLite → Vault migration
   against a dev-mode OpenBao (`bao` on PATH); documents must match
 - `tests/test_browser_session.sh` — Xvnc + Chromium renders non-black pixels
+- `tests/test_web_lockdown.sh` — live: a web session with `allowed_domains`
+  (direct and through a jump host) reaches nothing else: other domains,
+  raw IPs, localhost, WebRTC, typed URLs (`tests/web_probe_server.py`
+  logs what gets through; needs xdotool and sudo for `/etc/hosts`)
 - `tests/test_docker_compose.sh` — live (root, docker): `docker-compose.yml`
   as deployed: first start (kek, own TLS cert, admin key), SSH/VNC over
   wss:// with recordings, restart and recreate keep everything, Guacamole
