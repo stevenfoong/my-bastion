@@ -10,7 +10,7 @@ This is a hard fork of [sol1/rustguac](https://github.com/sol1/rustguac), the li
 ## What this fork adds
 
 ### 🗄️ SQLite secret store: Vault optional
-Run without HashiCorp Vault or OpenBao. Connections, folders and credentials are stored in SQLite, encrypted at rest with AES-256-GCM using envelope encryption (key from a file, systemd-creds, an environment variable or AWS KMS). Vault remains available as a backend, and a migration tool moves data in either direction.
+Run without HashiCorp Vault or OpenBao. Connections, folders and credentials are stored in SQLite, encrypted at rest with AES-256-GCM using envelope encryption (key from a file, systemd-creds or an environment variable). Vault remains available as a backend, and a migration tool moves data in either direction.
 
 ### 🤖 MCP endpoint for AI agents
 AI agents (Claude and other MCP clients) can open RDP and VNC sessions and work them like a person: see the screen, click, type. They can also run commands over SSH. Agents never see credentials, can only reach machines in folders marked for AI, and every AI session is recorded and can be watched or taken over live.
@@ -96,7 +96,7 @@ guacd (C, from guacamole-server)
 - **OIDC single sign-on**: Authentik, Google, Okta, Keycloak, or any OpenID Connect provider
 - **4-tier role system**: admin, poweruser, operator, viewer with OIDC group mapping
 - **API key auth**: SHA-256 hashed keys with IP allowlists and expiry
-- **Vault-backed connections**: credentials in HashiCorp Vault or OpenBao KV v2, never reach the browser (see [Requirements](#requirements))
+- **Server-side credentials**: stored encrypted in the built-in SQLite store, or in HashiCorp Vault/OpenBao KV v2; they never reach the browser
 - **TLS everywhere**: HTTPS for clients, TLS between My Bastion and guacd
 - **CIDR allowlists**: per-protocol network restrictions for session targets
 - **Per-entry clipboard control**: disable copy and/or paste for data loss prevention
@@ -135,7 +135,7 @@ guacd (C, from guacamole-server)
 | Component | Status | Notes |
 |-----------|--------|-------|
 | guacd | Bundled | Built from `apache/guacamole-server`, ships in the .deb and Docker image. No separate install. |
-| **Vault or OpenBao** | **Required for the Connections UI** | Stores connection entries and credentials server-side. Without it the Connections page is unavailable and users can only run ad-hoc sessions via the API. Use [`contrib/vault-quickstart.sh`](contrib/vault-quickstart.sh) for one-command setup (auto-detects `vault` or `bao`, supports `--dev` and `--local` modes). |
+| Vault or OpenBao | Optional | Connections and credentials live in the built-in SQLite store by default (`[storage]`). Use Vault/OpenBao instead with `[storage] backend = "vault"`; [`contrib/vault-quickstart.sh`](contrib/vault-quickstart.sh) sets one up. |
 | OIDC provider | Optional | For SSO. API-key auth works on its own. Authentik/Google/Okta/Keycloak/JumpCloud all tested. |
 | Docker | Optional | Only needed for VDI desktop containers. |
 
@@ -160,14 +160,23 @@ sudo systemctl enable --now mybastion
 
 ### Docker
 
+The image is published as `ghcr.io/stevenfoong/mybastion` (`latest` or a version such as `2.0.0`, amd64 and arm64). Three files from the repository are all a deployment needs:
+
 ```bash
-git clone https://github.com/stevenfoong/my-bastion.git && cd my-bastion
-cp contrib/docker/mybastion.toml mybastion.toml   # set the allowed networks
+mkdir mybastion && cd mybastion
+B=https://raw.githubusercontent.com/stevenfoong/my-bastion/main
+curl -fsSLO $B/docker-compose.yml
+curl -fsSL --create-dirs -o contrib/docker/seccomp-chromium.json $B/contrib/docker/seccomp-chromium.json
+curl -fsSL -o mybastion.toml $B/contrib/docker/mybastion.toml   # edit: the allowed networks
+echo "MYBASTION_HOSTNAME=bastion.example.com" > .env            # the name in its TLS certificate
+docker compose pull
 docker compose up -d
-docker compose logs mybastion                    # the first admin API key
+docker compose logs mybastion   # the first admin API key, shown once
 ```
 
-The seccomp profile lets Chromium's sandbox start for web browser sessions; see [Web sessions: Running under Docker](docs/web-sessions.md#running-under-docker).
+Open `https://<host>:8089` and sign in with that key. To update later: `docker compose pull && docker compose up -d`. To pin a version, add `MYBASTION_VERSION=2.0.0` to `.env`.
+
+The seccomp profile lets Chromium's sandbox start for web browser sessions; see [Web sessions: Running under Docker](docs/web-sessions.md#running-under-docker). To build the image yourself instead, run `docker compose build` in a clone of the repository. Settings, volumes, backups and importing from Guacamole: [Installation: Docker](docs/installation.md#option-c-docker).
 
 For VDI support, mount the Docker socket:
 
@@ -225,7 +234,7 @@ Add `[vdi]` to your config and create a VDI entry in the connections. See [VDI D
 - [NetBox](docs/netbox.md): connections sync via custom fields and webhooks
 - [Security](docs/security.md): TLS, rate limiting, headers, audit logging, hardening
 - [API Reference](docs/api.md): REST API endpoints, the session connection flow, and headless ws-ticket integration
-- [Migration from Apache Guacamole](docs/migration.md): MySQL/MariaDB to Vault
+- [Migration from Apache Guacamole](docs/migration.md): MySQL/MariaDB into My Bastion's connections
 
 ## License
 
