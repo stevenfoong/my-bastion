@@ -146,24 +146,31 @@ unprivileged `mybastion` user.
 
 ### Docker Compose (recommended)
 
-`docker-compose.yml` in the repository root is ready to use:
+`docker-compose.yml` in the repository root is ready to use. With the
+published image, a deployment needs only three files from the repository,
+not a checkout:
 
 ```bash
-git clone https://github.com/stevenfoong/my-bastion.git
-cd my-bastion
-cp contrib/docker/mybastion.toml mybastion.toml
+mkdir mybastion && cd mybastion
+B=https://raw.githubusercontent.com/stevenfoong/my-bastion/main
+curl -fsSLO $B/docker-compose.yml
+curl -fsSL --create-dirs -o contrib/docker/seccomp-chromium.json $B/contrib/docker/seccomp-chromium.json
+curl -fsSL -o mybastion.toml $B/contrib/docker/mybastion.toml
 # edit mybastion.toml: at least ssh/rdp/vnc_allowed_networks
+echo "MYBASTION_HOSTNAME=bastion.example.com" > .env
+docker compose pull
 docker compose up -d
 docker compose logs mybastion     # the first admin API key (shown once)
 ```
 
 Open `https://<host>:8089` and sign in with that key under "API key".
 
-- **The image.** Compose pulls `ghcr.io/stevenfoong/mybastion:latest` (or
-  `MYBASTION_VERSION`) when a release has published one, and builds it from
-  the checkout otherwise. To build from your checkout on purpose:
-  `docker compose build`. The build compiles guacd and My Bastion: allow 15
-  to 30 minutes and a few GB of disk.
+- **The image.** Compose pulls `ghcr.io/stevenfoong/mybastion:latest`, or
+  the version in `MYBASTION_VERSION` (for example `2.0.0`); releases publish
+  amd64 and arm64. To build it yourself instead, run the same steps in a
+  clone of the repository with `docker compose build` before `up`. The build
+  compiles guacd and My Bastion: allow 15 to 30 minutes and a few GB of
+  disk.
 - **Networks.** Sessions may only reach the networks in
   `ssh_allowed_networks`, `rdp_allowed_networks` and `vnc_allowed_networks`.
   The default outside Docker is localhost, which inside a container is the
@@ -193,8 +200,9 @@ Open `https://<host>:8089` and sign in with that key under "API key".
 - **Changing the config:** edit `mybastion.toml`, then
   `docker compose restart mybastion`. More admin keys:
   `docker compose exec mybastion /opt/mybastion/bin/mybastion --config /etc/mybastion/mybastion.toml add-admin --name my-admin`.
-- **Updating:** `git pull`, then `docker compose up -d --build` (or
-  `docker compose pull && docker compose up -d` for a published image).
+- **Updating:** `docker compose pull && docker compose up -d` (with
+  `MYBASTION_VERSION` set, change it first). Building yourself: `git pull`,
+  then `docker compose up -d --build`.
 
 The seccomp profile in the compose file lets Chromium's sandbox start,
 which web browser sessions (`[web]`) need: Docker's default profile blocks
@@ -225,14 +233,15 @@ Run it again without `--dry-run` to write the connections.
 Without Compose, the same pieces by hand:
 
 ```bash
-docker build -t mybastion .
 docker run -d --name mybastion -p 8089:8089 \
+  -e MYBASTION_HOSTNAME=bastion.example.com \
   --security-opt seccomp=contrib/docker/seccomp-chromium.json \
   -v "$PWD/mybastion.toml:/etc/mybastion/mybastion.toml:ro" \
   -v mybastion-config:/etc/mybastion \
   -v mybastion-data:/var/lib/mybastion \
   -v mybastion-recordings:/var/lib/mybastion/recordings \
-  mybastion
+  -v mybastion-drives:/opt/mybastion/drives \
+  ghcr.io/stevenfoong/mybastion:latest
 ```
 
 If no `mybastion.toml` is mounted, the container writes a default one into
