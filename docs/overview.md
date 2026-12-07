@@ -5,19 +5,19 @@
 
 My Bastion is a lightweight Rust replacement for the Apache Guacamole Java webapp. It provides browser-based remote access to SSH, RDP, VNC, web browser sessions, and VDI desktop containers through [guacd](https://github.com/apache/guacamole-server), the Guacamole protocol daemon.
 
-My Bastion sits between web browsers and guacd, proxying the Guacamole protocol over WebSockets. It manages session lifecycle, authentication, session recording, VDI container orchestration, and Vault-backed connection storage.
+My Bastion sits between web browsers and guacd, proxying the Guacamole protocol over WebSockets. It manages session lifecycle, authentication, session recording, VDI container orchestration, and encrypted connection storage.
 
-The connections feature (the main user-facing UI) requires HashiCorp Vault or OpenBao for credential storage. Without one, My Bastion falls back to ad-hoc connections only (**Connect to a host** beside the search box, or the API). See [Vault / OpenBao Connections](integrations.md#vault--openbao-connections) for setup, including the `contrib/vault-quickstart.sh` helper.
+Connections and their credentials are kept in a built-in encrypted SQLite store (see [`[storage]`](configuration.md#storage-section)). HashiCorp Vault or OpenBao can be used instead: see [Vault / OpenBao Connections](integrations.md#vault--openbao-connections), including the `contrib/vault-quickstart.sh` helper.
 
 ## Why not Apache Guacamole?
 
 Apache Guacamole is a mature, feature-rich platform. My Bastion is a purpose-built alternative for organisations that want:
 
 - **No Java stack** — My Bastion is a single Rust binary. No Tomcat, no WAR files, no JVM tuning.
-- **Security-first design** — CIDR allowlists, TLS everywhere, LUKS-encrypted file transfer, Vault integration, rate limiting, audit logging.
+- **Security-first design** — CIDR allowlists, TLS everywhere, LUKS-encrypted file transfer, encrypted credential storage, rate limiting, audit logging.
 - **Simpler deployment** — one binary + guacd. Install with a single script or Docker image.
 - **VDI desktops** — ephemeral Docker containers give each user an isolated Linux desktop on demand. No VM infrastructure required.
-- **Connections in Vault** — connection credentials stored in HashiCorp Vault / OpenBao KV v2. Credentials never reach the browser.
+- **Encrypted connections** — connection credentials stored in the built-in SQLite store (AES-256-GCM), or in HashiCorp Vault / OpenBao KV v2. Credentials never reach the browser.
 
 ## Similarities to Apache Guacamole
 
@@ -34,18 +34,18 @@ My Bastion and Apache Guacamole share the same foundation:
 |---------|-----------------|----------|
 | **Runtime** | Java (Tomcat + Guice + Jersey) | Rust (single binary) |
 | **Database** | MySQL/PostgreSQL | SQLite (embedded) |
-| **Credential storage** | Database tables | Vault KV v2 (server-side only) |
+| **Credential storage** | Database tables | Encrypted SQLite store or Vault KV v2 (server-side only) |
 | **Authentication** | LDAP, RADIUS, TOTP, SAML, database | OIDC SSO + API keys |
 | **Web sessions** | Not supported | Headless Chromium on Xvnc |
 | **Ephemeral SSH keys** | Not supported | Ed25519 keypair per session |
-| **File transfer encryption** | Not supported | LUKS + Vault key management |
+| **File transfer encryption** | Not supported | LUKS, key in the secret store |
 | **Multi-hop SSH tunnels** | Not supported | Chain multiple SSH bastion hops to reach isolated targets |
 | **Network allowlists** | Not supported | CIDR allowlists per protocol |
 | **Rate limiting** | Not built-in | Per-IP, per-endpoint (tower_governor) |
 | **Reverse proxy integration** | Generic | HAProxy, nginx, Caddy, Apache and Traefik examples |
 | **Session sharing** | Connection sharing | Share links (view-only or collaborative) |
 | **Clipboard control** | Not per-connection | Per-entry disable copy/paste |
-| **Web session autofill** | Not supported | Native Chromium autofill from Vault credentials |
+| **Web session autofill** | Not supported | Native Chromium autofill from stored credentials |
 | **Web domain allowlist** | Not supported | Per-entry domain restriction via --host-rules |
 | **VDI containers** | Not supported | Ephemeral Docker desktop containers per user |
 
@@ -165,7 +165,7 @@ Jump hosts can be configured:
 - **Per connections entry** — admins configure the tunnel chain in the entry editor
 - **Per ad-hoc connection** — powerusers add jump hosts in **Connect to a host** (beside the search box on every page)
 
-Each hop supports independent credentials (username + password or private key). Jump host credentials are stored in Vault alongside the connections entry and are never sent to the browser.
+Each hop supports independent credentials (username + password or private key). Jump host credentials are stored encrypted alongside the connections entry and are never sent to the browser.
 
 ## Ports
 
@@ -192,7 +192,7 @@ src/
   protocol.rs      Guacamole wire format parser
   session.rs       Session state machine
   tunnel.rs        Multi-hop SSH tunnel chain
-  vault.rs         Vault/OpenBao KV v2 client (AppRole auth)
+  store/           Secret store: encrypted SQLite, or Vault/OpenBao KV v2
   vdi/mod.rs       VDI driver trait and container types
   vdi/docker.rs    Docker-based VDI driver (bollard)
   websocket.rs     WebSocket <-> guacd proxy
@@ -224,7 +224,7 @@ scripts/           Utility scripts (drive-setup.sh)
 ### Integrations
 - [Integrations](integrations.md) -- OIDC, Vault, SSH tunnels, Kerberos, HAProxy, drive/LUKS
 - [NetBox](netbox.md) -- connections sync via custom fields and webhooks
-- [Migration from Apache Guacamole](migration.md) -- MySQL/MariaDB to Vault
+- [Migration from Apache Guacamole](migration.md) -- import from MySQL/MariaDB
 
 ### Reference
 - [Security](security.md) -- TLS, network allowlists, headers, audit logging, hardening

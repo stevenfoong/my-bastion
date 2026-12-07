@@ -263,9 +263,9 @@ Once OIDC is working and you have an admin user, remove the initial API key:
 
 API keys are powerful (full admin, no MFA). For day-to-day use, OIDC with group-based roles is more secure. If you need programmatic API access, create scoped [user API tokens](roles-and-access-control.md) instead.
 
-## Step 6: Set Up the Connections (Vault)
+## Step 6: Connection Storage (optional: Vault)
 
-The connections stores connection entries in HashiCorp Vault or OpenBao. Credentials stay server-side — they never reach the browser.
+Connections and their credentials are kept in an encrypted SQLite file, `/var/lib/mybastion/secrets.db`, with no setup. Credentials stay server-side — they never reach the browser. To use HashiCorp Vault or OpenBao instead:
 
 ```toml
 [vault]
@@ -345,8 +345,10 @@ Back up these paths:
 - `/var/lib/mybastion/mybastion.db` — users, tokens, session history
 - `/etc/mybastion/env` — secrets (Vault secret ID, OIDC client secret)
 - `/var/lib/mybastion/recordings/` — session recordings (if needed for compliance)
+- `/var/lib/mybastion/secrets.db` — connections and stored credentials, encrypted
+- `/etc/mybastion/kek` — the key to `secrets.db`; without it the stored credentials cannot be read. Keep it apart from the backup of `secrets.db`.
 
-The connections is in Vault — back up Vault separately.
+If you use Vault, connections are there instead: back up Vault separately.
 
 ### Security checklist
 

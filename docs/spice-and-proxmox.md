@@ -46,9 +46,9 @@ The first command should list the plugin, and the second should print nothing. I
 
 My Bastion and guacd run on the same host, or in the same container. My Bastion also resolves the SPICE `hostname` itself, for the [allowlist](#network-allowlists) check. Port 8006 working is not enough for Proxmox: the console itself goes through the SPICE proxy on port 3128 ([#218](https://github.com/sol1/rustguac/issues/218)).
 
-### Vault (for Connections entries)
+### Where entries are stored
 
-Connections entries, including the Proxmox API token, are stored in Vault or OpenBao (see [Vault / OpenBao Connections](integrations.md#vault--openbao-connections)). Without Vault you can still create both session types ad hoc through the [API](#ad-hoc-sessions-via-the-api).
+Connections entries, including the Proxmox API token, are stored encrypted in the [secret store](configuration.md#storage-section): the built-in SQLite store, or Vault/OpenBao. You can also create both session types ad hoc through the [API](#ad-hoc-sessions-via-the-api).
 
 ## SPICE entries
 
@@ -58,7 +58,7 @@ Admins create entries in the Connections editor: choose **New Entry**, then set 
 |-------|-------------|-------------|
 | Hostname | `hostname` | SPICE server hostname or IP (required) |
 | Port | `port` | SPICE port (default 5900) |
-| Password | `password` | SPICE password / ticket. Stored in Vault and never sent back to the browser. |
+| Password | `password` | SPICE password / ticket. Stored encrypted and never sent back to the browser. |
 | Color depth | `color_depth` | 8, 16, 24 or 32-bit. Default 24-bit. |
 | Connect using TLS | `spice_tls` | Connect over TLS. See [SPICE TLS](#spice-tls). |
 | TLS port | `spice_tls_port` | The server's TLS port, when it is different from Port |
@@ -121,7 +121,7 @@ If the secret is empty, My Bastion treats the Token ID as the complete `id=secre
 
 ### How the token is stored
 
-- The token is saved with the rest of the entry in Vault, for example at `mybastion/shared/<folder>/<entry>` (see [KV v2 path structure](integrations.md#kv-v2-path-structure)).
+- The token is saved with the rest of the entry in the secret store, for example at `mybastion/shared/<folder>/<entry>` (see [KV v2 path structure](integrations.md#kv-v2-path-structure)).
 - The secret is **write-only**. No read endpoint returns it. Instead, entries carry a `has_proxmox_token_secret` boolean, and the editor shows *(leave blank to keep existing)* in the Token secret field.
 - Saving the editor with the secret field blank keeps the stored secret. API updates that leave out `proxmox_token_secret` keep it too (see [`PUT .../entries/:entry`](api.md#put-apiaddressbookfoldersscopefolderentriesentry-admin)).
 - Moving or cloning an entry is done on the server from the stored entry, so the token secret stays with it (since v1.10.3).
@@ -159,7 +159,7 @@ guacd (SPICE plugin)
 SPICE proxy (http://<node>:3128) ---> VM console (tls-port)
 ```
 
-1. My Bastion reads the entry and its token from Vault (or takes them from an ad-hoc request).
+1. My Bastion reads the entry and its token from the secret store (or takes them from an ad-hoc request).
 2. If Node is blank, My Bastion looks it up from the VM ID.
 3. My Bastion calls the `spiceproxy` endpoint. The response contains:
    - `host`: an opaque routing token (`pvespiceproxy:...`) that the SPICE proxy uses to find the VM

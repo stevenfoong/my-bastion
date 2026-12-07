@@ -36,7 +36,7 @@
         <div class="status-card"><div class="label">Session History</div><div class="value" id="ss-history">—</div></div>
         <div class="status-card"><div class="label">Recordings</div><div class="value" id="ss-recordings">—</div><div class="detail" id="ss-rec-detail"></div></div>
         <div class="status-card"><div class="label">Disk Usage</div><div class="value" id="ss-disk">—</div></div>
-        <div class="status-card"><div class="label">Vault</div><div class="value" id="ss-vault">—</div></div>
+        <div class="status-card"><div class="label">Secret store</div><div class="value" id="ss-vault">—</div></div>
         <div class="status-card"><div class="label">Features</div><div class="value" id="ss-features" style="font-size:1em"></div></div>
     </div>
 
@@ -735,7 +735,7 @@
                 feat += '<span class="feat-tag ' + (d.features.oidc ? 'feat-on' : 'feat-off') + '">OIDC</span>';
                 feat += '<span class="feat-tag ' + (d.features.drive ? 'feat-on' : 'feat-off') + '">Drive</span>';
                 feat += '<span class="feat-tag ' + (d.features.tls ? 'feat-on' : 'feat-off') + '">TLS</span>';
-                feat += '<span class="feat-tag ' + (d.vault.configured ? 'feat-on' : 'feat-off') + '">Vault</span>';
+                feat += '<span class="feat-tag ' + (d.vault.configured ? 'feat-on' : 'feat-off') + '">Secret store</span>';
                 document.getElementById('ss-features').innerHTML = feat;
             });
         }

@@ -1,14 +1,14 @@
 <!-- Changed for My Bastion (2026). Derived from sol1/rustguac, Apache-2.0; see NOTICE. -->
 # Credential Variables
 
-Credential variables let connections entries reference shared credentials by name instead of storing passwords directly. Users maintain their own credential values in Vault via the **My Credentials** dialog (the **Credentials** link in the top navigation, or the gear menu). When a session launches, My Bastion substitutes the variables from the user's saved values.
+Credential variables let connections entries reference shared credentials by name instead of storing passwords directly. Users maintain their own credential values through the **My Credentials** dialog (the **Credentials** link in the top navigation, or the gear menu). When a session launches, My Bastion substitutes the variables from the user's saved values.
 
-This gives a similar experience to LDAP credential passthrough in Apache Guacamole — users log in once and sessions just work — without My Bastion needing to bind to LDAP. Credentials stay in Vault, never on disk or in the browser.
+This gives a similar experience to LDAP credential passthrough in Apache Guacamole — users log in once and sessions just work — without My Bastion needing to bind to LDAP. Credentials stay encrypted in the [secret store](configuration.md#storage-section) (the built-in SQLite store, or Vault/OpenBao) and never reach the browser. My Credentials belong to a person, so saving them needs single sign-on (OIDC): an API key has none.
 
 ## How it works
 
 1. **Admin** creates connections entries with variable references like `$corp_username` and `$corp_password` in the credential fields
-2. **Users** open **My Credentials** from the gear menu and fill in their values (stored per-user in Vault)
+2. **Users** open **My Credentials** from the gear menu and fill in their values (stored per user)
 3. **At connect time**, My Bastion substitutes the variables. If all are set, the session launches silently. If any are missing, the user is prompted.
 
 ## Variable naming
@@ -88,21 +88,19 @@ The Connections page surfaces missing credentials before a connection fails:
 - **Some missing:** the connect opens My Credentials focused on just the missing variables, and the connection resumes automatically once you save them.
 - **None set:** full credential prompt (same as entries without variables).
 
-## Vault storage
+## Storage
 
-User credentials are stored in Vault KV v2 at:
+User credentials are kept in the secret store at:
 
 ```
 <base_path>/users/<sanitized_email>
 ```
 
-Each user gets a single Vault secret (per backend) containing their credential key-value pairs. Variable names are the keys, plaintext values are the values. The Vault policy must allow read/write to this path for authenticated users.
+Each user has one secret there, with the variable names as keys. The built-in SQLite store encrypts it and needs no setup.
 
-With multiple Vault backends configured, a user's credentials are split by scope: local credentials live at this path in the local backend, shared credentials at the same path in the shared backend. The `users/*` policy is needed on whichever backends hold credentials.
+### With Vault or OpenBao: the policy
 
-### Required Vault policy
-
-In addition to the existing connections policy, add:
+My Bastion's own Vault policy must let it read and write this path. In addition to the existing connections policy, add:
 
 ```hcl
 # User credential variables (read/write own credentials)
@@ -128,7 +126,7 @@ A folder can lend credentials to entries that have none of their own, per sessio
 
 ### Where they live
 
-Defaults are stored in Vault at `<folder>/.defaults`, beside the folder's `.config`:
+Defaults are stored in the secret store at `<folder>/.defaults`, beside the folder's `.config`:
 
 ```
 <base_path>/shared/<folder>/.config      access settings
@@ -142,7 +140,7 @@ Defaults are stored in Vault at `<folder>/.defaults`, beside the folder's `.conf
 }
 ```
 
-Each type can carry `username`, `password`, `private_key` and `domain`. A type with no password or private key lends nothing (a username alone cannot authenticate). The existing connections Vault policy covers this path; no policy change is needed. `.defaults` is a reserved name, like `.config`: it is never listed as an entry and an entry cannot be called that.
+Each type can carry `username`, `password`, `private_key` and `domain`. A type with no password or private key lends nothing (a username alone cannot authenticate). With Vault, the existing connections policy covers this path. `.defaults` is a reserved name, like `.config`: it is never listed as an entry and an entry cannot be called that.
 
 ### How they apply
 
