@@ -160,7 +160,7 @@ sudo systemctl enable --now mybastion
 
 ### Docker
 
-The image is published as `ghcr.io/stevenfoong/mybastion` (`latest` or a version such as `2.0.1`, amd64 and arm64) and carries its own configuration, so the compose file is all a deployment needs:
+The image is published as `ghcr.io/stevenfoong/mybastion` (`latest` or a version such as `2.0.2`, amd64 and arm64) and carries its own configuration, so the compose file is all a deployment needs:
 
 ```bash
 mkdir mybastion && cd mybastion
@@ -172,7 +172,7 @@ docker compose logs mybastion   # the first admin API key, shown once
 
 Open `https://<host>:8089` and sign in with that key. Sessions may reach the private networks (10/8, 172.16/12, 192.168/16) out of the box. To change that or anything else, see [Changing the configuration](#changing-the-configuration) below. Web browser sessions also need a seccomp profile, which the image carries for you to copy out; see [Web sessions: Running under Docker](docs/web-sessions.md#running-under-docker).
 
-To update: `docker compose pull && docker compose up -d`. To pin a version, add `MYBASTION_VERSION=2.0.1` (or later) to `.env`. To build the image yourself, run `docker compose build` in a clone of the repository. Settings, volumes, backups and importing from Guacamole: [Installation: Docker](docs/installation.md#option-c-docker).
+To update: `docker compose pull && docker compose up -d`. To pin a version, add `MYBASTION_VERSION=2.0.2` to `.env`. Every `.env` setting is optional: [`.env.example`](.env.example) lists them, and [Settings in .env](docs/installation.md#settings-in-env) explains them. To build the image yourself, run `docker compose build` in a clone of the repository. Settings, volumes, backups and importing from Guacamole: [Installation: Docker](docs/installation.md#option-c-docker).
 
 #### Changing the configuration
 
