@@ -144,7 +144,37 @@ The image holds everything: guacd (built from source with `patches/`), My
 Bastion and the database proxy, on Debian 13 (trixie-slim), running as the
 unprivileged `mybastion` user.
 
-### Docker Compose (recommended)
+### Setup script (recommended)
+
+On a Linux server:
+
+```bash
+mkdir mybastion && cd mybastion
+curl -fsSLO https://raw.githubusercontent.com/stevenfoong/my-bastion/main/install-docker.sh
+bash install-docker.sh
+```
+
+`install-docker.sh` uses `sudo` when you are not root. It:
+
+1. checks for Docker, and offers to install it with Docker's own installer;
+2. downloads `docker-compose.yml` into the current folder;
+3. asks where to keep the data (default `/data/mybastion`) and for the
+   [settings in .env](#settings-in-env). Enter takes the default; for the
+   version, that is the newest release's number;
+4. creates the folders and `.env`, and says which step succeeded or failed;
+5. starts My Bastion and shows the address and the first admin API key, or
+   shows the commands for you to run.
+
+The data folder holds `config`, `data`, `recordings` and `drives`, the same as
+the volumes below. They belong to user 996, which the container runs as. The
+configuration is `/data/mybastion/config/mybastion.toml` after the first
+start: edit it there (with `sudo`), then run `docker compose restart mybastion`.
+
+Run the script again in the same folder to change a setting or move to the
+newest version. It offers your current settings as defaults, and the data is
+kept. `docker compose down -v` does not delete the data folder.
+
+### Docker Compose by hand
 
 `docker-compose.yml` in the repository root is ready to use. The image
 carries its own configuration, so the compose file is all a deployment
@@ -227,6 +257,7 @@ chmod 600 .env
 
 | Variable | Default | When to set it |
 |---|---|---|
+| `MYBASTION_DATA` | none (Docker volumes) | Before the first start, to keep the data in a folder such as `/data/mybastion`. The setup script sets it and creates the folders. Setting it later starts empty: nothing is moved from the volumes. |
 | `MYBASTION_HOSTNAME` | `mybastion` | Recommended, before the first start: the name or IP address you open in the browser. It goes in the self-signed certificate, which is made once. |
 | `MYBASTION_VERSION` | `latest` | To stay on one release, such as `2.0.2`. |
 | `MYBASTION_PORT` | `8089` | When 8089 is taken. `127.0.0.1:8089` listens on this machine only, for a reverse proxy on it. |
@@ -249,7 +280,9 @@ chmod 600 .env
 
 ### Changing the configuration
 
-Run these in the directory that holds `docker-compose.yml`, with the container running:
+With a data folder (`MYBASTION_DATA`), edit `config/mybastion.toml` in it (with `sudo`), then run `docker compose restart mybastion`.
+
+Otherwise, run these in the directory that holds `docker-compose.yml`, with the container running:
 
 1. Copy the configuration out of the container:
 

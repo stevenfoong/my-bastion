@@ -3,6 +3,8 @@
 #   docker compose up -d
 #   docker compose logs mybastion     # the first admin API key
 #
+# install-docker.sh does this for you, asking for the settings.
+#
 # Then open https://<host>:8089 (a self-signed certificate until you put your
 # own in place or a reverse proxy in front).
 #
@@ -34,6 +36,9 @@ services:
     # then uncomment, and docker compose up -d. SSH, RDP and VNC don't need it.
     # security_opt:
     #   - seccomp=./seccomp-chromium.json
+    # The data is in Docker volumes (mybastion-config, ...), or in folders
+    # (<MYBASTION_DATA>/config, ...) when .env sets MYBASTION_DATA. The folders
+    # must belong to user 996, which the container runs as.
     volumes:
       # Your own configuration, read-only, in place of the image's. Copy the
       # one it runs with out first and edit it:
@@ -48,13 +53,13 @@ services:
       # The key that unlocks the stored passwords (kek) and the TLS
       # certificate. Losing this volume loses every stored password: back it
       # up, apart from mybastion-data.
-      - mybastion-config:/etc/mybastion
+      - ${MYBASTION_DATA:-mybastion-}${MYBASTION_DATA:+/}config:/etc/mybastion
       # Users, sessions, audit log, and the encrypted connections (secrets.db).
-      - mybastion-data:/var/lib/mybastion
+      - ${MYBASTION_DATA:-mybastion-}${MYBASTION_DATA:+/}data:/var/lib/mybastion
       # Session recordings.
-      - mybastion-recordings:/var/lib/mybastion/recordings
+      - ${MYBASTION_DATA:-mybastion-}${MYBASTION_DATA:+/}recordings:/var/lib/mybastion/recordings
       # File-transfer drives.
-      - mybastion-drives:/opt/mybastion/drives
+      - ${MYBASTION_DATA:-mybastion-}${MYBASTION_DATA:+/}drives:/opt/mybastion/drives
 
 volumes:
   mybastion-config:

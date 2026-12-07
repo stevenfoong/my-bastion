@@ -169,8 +169,10 @@ RUN mkdir -p /etc/chromium/policies/managed && \
     echo '{"AllowFileSelectionDialogs": false, "PasswordManagerEnabled": true, "ImportSavedPasswords": false, "DeveloperToolsAvailability": 0, "DownloadRestrictions": 3, "PrintingEnabled": false, "EditBookmarksEnabled": false, "BrowserSignin": 0, "SyncDisabled": true, "ExtensionInstallBlocklist": ["*"], "URLBlocklist": ["file://*", "chrome://*", "chrome-extension://*", "view-source:*", "javascript:*"], "URLAllowlist": ["chrome://policy"]}' \
     > /etc/chromium/policies/managed/mybastion.json
 
-# Create non-root user with a real home directory (Chromium crashpad needs it)
-RUN groupadd -r mybastion && useradd -r -g mybastion -m -d /home/mybastion -s /bin/sh mybastion
+# Create non-root user with a real home directory (Chromium crashpad needs it).
+# The id is fixed at what every release so far got: volumes and data folders
+# (MYBASTION_DATA, install-docker.sh) belong to it.
+RUN groupadd -r -g 996 mybastion && useradd -r -u 996 -g mybastion -m -d /home/mybastion -s /bin/sh mybastion
 
 # The self-signed TLS certificate (HTTPS and the link to guacd) is made by the
 # entrypoint on first start, in the /etc/mybastion volume: one made here would
