@@ -161,7 +161,7 @@ docker compose logs mybastion     # the first admin API key (shown once)
 Open `https://<host>:8089` and sign in with that key under "API key".
 
 - **The image.** Compose pulls `ghcr.io/stevenfoong/mybastion:latest`, or
-  the version in `MYBASTION_VERSION` (for example `2.0.1`); releases publish
+  the version in `MYBASTION_VERSION` (for example `2.0.2`); releases publish
   amd64 and arm64. To build it yourself instead, run the same steps in a
   clone of the repository with `docker compose build` before `up`. The build
   compiles guacd and My Bastion: allow 15 to 30 minutes and a few GB of
@@ -196,9 +196,8 @@ Open `https://<host>:8089` and sign in with that key under "API key".
 
   Back up `mybastion-config` and `mybastion-data`, and keep the two apart:
   the key and the data it unlocks should not sit in one backup.
-- **Settings** that are not in `mybastion.toml` go in `.env` next to the
-  compose file: `MYBASTION_PORT` (default 8089), `MYBASTION_VERSION`,
-  `MYBASTION_HOSTNAME`, and `OIDC_CLIENT_SECRET` for `[oidc]`.
+- **Port, version, hostname and the OIDC secret** go in `.env` next to the
+  compose file, all optional: see [Settings in .env](#settings-in-env).
 - **More admin keys:**
   `docker compose exec mybastion /opt/mybastion/bin/mybastion --config /etc/mybastion/mybastion.toml add-admin --name my-admin`.
 - **Updating:** `docker compose pull && docker compose up -d` (with
@@ -214,6 +213,39 @@ then uncomment `security_opt` in `docker-compose.yml` and run
 `docker compose up -d`. SSH, RDP and VNC sessions don't need it. The
 profile is Docker's default with only that change; see
 [Web sessions: Running under Docker](web-sessions.md#running-under-docker).
+
+### Settings in .env
+
+Compose reads a file named `.env` next to `docker-compose.yml`. Every setting
+in it is optional, and My Bastion starts without the file. To start from the
+commented example:
+
+```bash
+curl -fsSL -o .env https://raw.githubusercontent.com/stevenfoong/my-bastion/main/.env.example
+chmod 600 .env
+```
+
+| Variable | Default | When to set it |
+|---|---|---|
+| `MYBASTION_HOSTNAME` | `mybastion` | Recommended, before the first start: the name or IP address you open in the browser. It goes in the self-signed certificate, which is made once. |
+| `MYBASTION_VERSION` | `latest` | To stay on one release, such as `2.0.2`. |
+| `MYBASTION_PORT` | `8089` | When 8089 is taken. `127.0.0.1:8089` listens on this machine only, for a reverse proxy on it. |
+| `OIDC_CLIENT_SECRET` | none | Single sign-on only, with `[oidc]` in `mybastion.toml`. |
+| `RUST_LOG` | `info` | `debug` when troubleshooting. |
+
+- After a change, run `docker compose up -d`. `docker compose restart` does
+  not read `.env` again.
+- Put single quotes around secrets (`OIDC_CLIENT_SECRET='...'`): outside them,
+  Compose gives `$` a meaning.
+- Compose passes the container only the variables `docker-compose.yml` names.
+  Anything else, such as the allowed networks, goes in `mybastion.toml`.
+- To put a new `MYBASTION_HOSTNAME` in the self-signed certificate later,
+  remove the old certificate first. The next start makes a new one:
+
+  ```bash
+  docker compose exec mybastion rm /etc/mybastion/tls/cert.pem
+  docker compose up -d
+  ```
 
 ### Changing the configuration
 
