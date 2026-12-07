@@ -299,7 +299,7 @@ All database queries use parameterised statements via rusqlite's `params!` macro
 
 ## Path traversal protection
 
-Recording file access validates filenames to block path traversal (`/`, `\`, `..`). The Vault connections also validates entry and folder names (alphanumeric, hyphens, underscores, dots only; length 1-64).
+Recording file access validates filenames to block path traversal (`/`, `\`, `..`). The Connections API also validates entry and folder names (alphanumeric, hyphens, underscores, dots only; length 1-64).
 
 ## XSS protection
 
@@ -321,10 +321,10 @@ trusted_proxies = ["127.0.0.1/32"]
 
 ## Credential handling
 
-- **Vault credentials** — connections entries are read server-side from Vault. Connection passwords and private keys are never sent to the browser.
-- **SSH tunnel credentials** — jump host passwords and private keys are stored in Vault alongside the connections entry. They are read server-side when establishing the tunnel chain and are never sent to the browser. For ad-hoc connections, jump host credentials are provided in the request and exist only in memory during tunnel setup.
+- **Stored credentials** — connections entries are read server-side from the secret store (encrypted SQLite, or Vault/OpenBao). Connection passwords and private keys are never sent to the browser.
+- **SSH tunnel credentials** — jump host passwords and private keys are stored in the secret store alongside the connections entry. They are read server-side when establishing the tunnel chain and are never sent to the browser. For ad-hoc connections, jump host credentials are provided in the request and exist only in memory during tunnel setup.
 - **API keys** — only the SHA-256 hash is stored. The plaintext key is shown once at creation and cannot be retrieved.
 - **User API tokens** — same SHA-256 hash storage as admin API keys. The `mbt_` prefix enables secret scanning. Plaintext shown once at creation only.
 - **OIDC client secret** — can be provided via `OIDC_CLIENT_SECRET` environment variable instead of the config file.
-- **LUKS encryption key** — stored in Vault, passed to cryptsetup via stdin (never on the command line or on disk).
+- **LUKS encryption key** — stored in the secret store, passed to cryptsetup via stdin (never on the command line or on disk).
 - **Ephemeral SSH keys** — the private key exists only in memory during the guacd handshake. It is never stored on disk or returned by the API.

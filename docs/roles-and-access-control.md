@@ -98,7 +98,7 @@ Their role, group mappings, tokens and credentials are kept. This is CLI-only on
 | `GET /api/addressbook/folders` | operator | Filtered by OIDC group membership |
 | `GET /api/addressbook/folders/:scope/:folder/entries` | operator | Requires folder group access |
 | `POST .../entries/:entry/connect` | operator | Creates session from connections entry |
-| `POST /api/addressbook/adhoc/connect` | poweruser | Ad-hoc connection described as an entry (Connect to a host); the caller's own credential variables only, no folder defaults. Works without Vault |
+| `POST /api/addressbook/adhoc/connect` | poweruser | Ad-hoc connection described as an entry (Connect to a host); the caller's own credential variables only, no folder defaults. Works without a secret store |
 | `POST /api/addressbook/folders` | admin | Create folders |
 | `PUT /api/addressbook/folders/:scope/:folder` | admin | Update folder config |
 | `DELETE /api/addressbook/folders/:scope/:folder` | admin | Delete folders |
@@ -164,7 +164,7 @@ Operators can view their tokens (created by an admin on their behalf) but cannot
 
 ## Folder access control
 
-Each Connections folder decides who can see it, in its `.config` entry in Vault:
+Each Connections folder decides who can see it, in its `.config` entry in the secret store:
 
 - `allowed_groups`: OIDC groups that can see the folder.
 - `allowed_users`: individual users who can see the folder, by login email (compared without regard to case). A user does not need to have logged in before being listed: access is checked from their identity when they use mybastion.
@@ -178,7 +178,7 @@ A user can see a folder if any of their groups is in `allowed_groups` **or** the
 - A folder the user cannot access is still shown if it leads to a subfolder they can, so a deeper grant is never orphaned out of the tree. Its own entries stay hidden; the user opens the subfolder. For example, a folder `users/jsmith` shared with `jsmith@example.com` shows `users` in jsmith's tree even if `users` itself is admin-only.
 - The list of allowed users is only shown to admins. A user who can open a folder does not see who else can.
 
-Because folder settings live in Vault, they apply on every My Bastion instance sharing that Vault.
+With Vault, folder settings apply on every My Bastion instance sharing that Vault.
 
 ### Inheritance
 

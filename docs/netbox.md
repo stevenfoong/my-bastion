@@ -12,13 +12,13 @@ Go to **Customization > Custom Fields** and create the following fields. Assign 
 | Name | Type | Default | Description |
 |------|------|---------|-------------|
 | `console_enabled` | Boolean | false | Opt-in: enables remote console links on the device page |
-| `console_mode` | Selection: `addressbook`, `adhoc` | — | How to connect: via connections entry (Vault credentials) or ad-hoc (direct to IP) |
+| `console_mode` | Selection: `addressbook`, `adhoc` | — | How to connect: via connections entry (stored credentials) or ad-hoc (direct to IP) |
 | `remote_protocol` | Selection: `ssh`, `rdp`, `vnc`, `web` | — | Protocol for ad-hoc connections (connections entries have their own) |
 | `remote_port` | Integer | — | Port override for ad-hoc connections (leave blank for protocol default) |
 
 The `console_enabled` field is the master switch — no links appear until it's checked. The `console_mode` field controls which link is shown:
 
-- **`addressbook`** — connects via a Vault connections entry. Credentials are managed in Vault and never appear in the URL. Requires a matching entry name (lowercase device name). Minimum role: **operator**.
+- **`addressbook`** — connects via a connections entry. Credentials are kept in My Bastion's secret store and never appear in the URL. Requires a matching entry name (lowercase device name). Minimum role: **operator**.
 - **`adhoc`** — connects directly to the device's primary IP. No stored credentials — the user sees guacd's login prompt. Minimum role: **poweruser**.
 
 ## Custom Links
@@ -44,7 +44,7 @@ Create **two** Custom Links in **Customization > Custom Links**. Each link only 
 https://console.example.com/api/connect?scope=shared&folder=production&entry={{ object.name | lower }}
 ```
 
-Replace `production` with your connections folder name. The entry name must match the lowercase device name in Vault.
+Replace `production` with your connections folder name. The entry name must match the lowercase device name.
 
 ### Link 2: Ad-hoc SSH (blue outline)
 
@@ -79,12 +79,12 @@ Use NetBox's **bulk edit** to enable across multiple devices at once.
 
 | Mode | Minimum role | Description |
 |------|-------------|-------------|
-| Connections | operator | Connects via Vault entry (credentials from Vault) |
+| Connections | operator | Connects via a connections entry (stored credentials) |
 | Ad-hoc | poweruser | Creates session directly to hostname |
 
 ## Webhook-Driven Connections Sync
 
-Automatically sync NetBox devices to My Bastion's Vault-backed connections using Event Rules and Webhooks. This keeps connections entries in sync with NetBox — when a device is created or updated, the corresponding entry is created in Vault.
+Automatically sync NetBox devices to My Bastion's connections using Event Rules and Webhooks. This keeps connections entries in sync with NetBox — when a device is created or updated, the corresponding entry is created.
 
 ### Filtering: control what syncs
 
@@ -160,9 +160,9 @@ Use Event Rule **conditions** to sync only the devices you want. You can filter 
      }
      ```
 
-     **Important:** The entry field is `type`, not `session_type` (it matches the Vault storage format). The hostname uses `.split('/')[0]` to strip the CIDR prefix from NetBox IP addresses (e.g. `10.0.0.1/24` → `10.0.0.1`). Avoid `regex_replace` and `cut` filters — they are not available in NetBox's Jinja2 environment.
+     **Important:** The entry field is `type`, not `session_type` (it matches the storage format). The hostname uses `.split('/')[0]` to strip the CIDR prefix from NetBox IP addresses (e.g. `10.0.0.1/24` → `10.0.0.1`). Avoid `regex_replace` and `cut` filters — they are not available in NetBox's Jinja2 environment.
 
-     `PUT` creates the entry on first sight and updates it afterwards, keeping any password or key someone has since stored on it in Vault (NetBox carries no secrets, so the webhook never sends any). `external_id` is the device's NetBox id, prefixed so a device and a virtual machine with the same numeric id cannot collide; it is what the entry is matched on from then on, so renaming the device in NetBox is a rename here, not a second entry beside an orphan.
+     `PUT` creates the entry on first sight and updates it afterwards, keeping any password or key someone has since stored on it (NetBox carries no secrets, so the webhook never sends any). `external_id` is the device's NetBox id, prefixed so a device and a virtual machine with the same numeric id cannot collide; it is what the entry is matched on from then on, so renaming the device in NetBox is a rename here, not a second entry beside an orphan.
 
      `?move=true` matters when the folder is computed from the device, for example one folder per tenant: `.../folders/shared/{{ data.tenant.slug }}/entries/{{ data.name | lower }}?move=true`. When a device changes tenant, the entry carrying its `external_id` is found in the old tenant's folder and moved to the new one by the same server-side move as the Connections page uses, so its password, key and credential variables come along; the update is then applied. Entries that merely share the device's name in other folders (two tenants can each have a `fw01`) are never touched. Full rules and responses are under [`PUT .../entries/:entry`](api.md#put-apiaddressbookfoldersscopefolderentriesentry-admin).
 
@@ -218,5 +218,5 @@ Both NetBox and My Bastion support OIDC authentication. When configured with the
 3. Create the four custom fields (`console_enabled`, `console_mode`, `remote_protocol`, `remote_port`)
 4. Create the two Custom Links (Console green, Quick SSH blue)
 5. On devices you want to enable: check `console_enabled`, set `console_mode`
-6. For connections mode: ensure matching entries exist in Vault (manually or via webhook sync)
+6. For connections mode: ensure matching entries exist (manually or via webhook sync)
 7. Users click the button on a device page and land in a session

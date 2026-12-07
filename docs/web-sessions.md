@@ -588,7 +588,7 @@ POST /api/sessions
 
 ### Connections entry fields
 
-When creating entries via the Vault connections (UI or API), the same fields are available:
+When creating entries in Connections (UI or API), the same fields are available:
 
 ```json
 {

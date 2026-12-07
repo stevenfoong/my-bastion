@@ -686,13 +686,13 @@
     <div id="global-error"></div>
 
     <div id="no-vault" class="no-vault" style="display:none">
-        Connections is not configured. A Vault/OpenBao backend is required.<br>
+        Connections is not configured: there is no secret store to keep them in.<br>
         See <a href="/docs.html">Docs</a> for setup instructions.
     </div>
 
     <div id="vault-unavailable" class="no-vault" style="display:none">
         <strong>Connections is temporarily unavailable.</strong><br>
-        Cannot reach the Vault server. The service will retry automatically every 30 seconds.<br>
+        Cannot reach the secret store. The service will retry automatically every 30 seconds.<br>
         Check the My Bastion logs for details: <code>journalctl -u mybastion -f</code>
     </div>
 
@@ -838,7 +838,7 @@
             <label>Name
                 <input type="text" id="em-name" placeholder="e.g. web-server-01" pattern="[a-zA-Z0-9_.-]+" maxlength="64">
             </label>
-            <div class="field-hint">Alphanumeric, hyphens, underscores, dots. Used as the Vault key.</div>
+            <div class="field-hint">Alphanumeric, hyphens, underscores, dots.</div>
             <label>Display name
                 <input type="text" id="em-display-name" placeholder="e.g. Web Server 01">
             </label>
@@ -1376,7 +1376,7 @@
                 <label>Name
                     <input type="text" id="em-saveas-name" placeholder="e.g. web-server-01" pattern="[a-zA-Z0-9_.-]+" maxlength="64">
                 </label>
-                <div class="field-hint">Alphanumeric, hyphens, underscores, dots. Used as the Vault key.</div>
+                <div class="field-hint">Alphanumeric, hyphens, underscores, dots.</div>
             </div>
             <div id="em-error" style="color:var(--primary);margin-top:0.5em"></div>
             <div class="modal-actions">
@@ -1392,7 +1392,7 @@
     <div class="modal-overlay" id="my-creds-modal">
         <div class="modal" style="max-width:500px">
             <h3 id="my-creds-title">My Credentials</h3>
-            <p id="my-creds-desc" style="color:var(--text-muted);font-size:0.85em;margin-top:0">Store your credentials securely in Vault. Connections entries that use credential variables will auto-fill from these values.</p>
+            <p id="my-creds-desc" style="color:var(--text-muted);font-size:0.85em;margin-top:0">Your own usernames and passwords, stored encrypted on the server. Connections entries that use credential variables will auto-fill from these values.</p>
             <input id="my-creds-search" type="text" placeholder="Filter credentials..." autocomplete="off" style="display:none">
             <div id="my-creds-loading" style="color:var(--text-muted)">Loading...</div>
             <div id="my-creds-empty" style="display:none;color:var(--text-muted);font-style:italic;margin:1em 0">No credential variables configured in connections entries yet.</div>
@@ -2311,7 +2311,7 @@
                 : (scope.charAt(0).toUpperCase() + scope.slice(1));
             var li = document.createElement('li');
             li.className = 'folder-unavailable';
-            li.title = 'The Vault serving ' + label.toLowerCase()
+            li.title = 'The secret store for ' + label.toLowerCase()
                 + ' connections is unreachable. Retrying automatically.';
             var row = document.createElement('div');
             row.className = 'folder-row';
@@ -5889,7 +5889,7 @@
             var descEl = document.getElementById('my-creds-desc');
             if (descEl) {
                 descEl.textContent = opts.heading
-                    || 'Store your credentials securely in Vault. Connections entries that use credential variables will auto-fill from these values.';
+                    || 'Your own usernames and passwords, stored encrypted on the server. Connections entries that use credential variables will auto-fill from these values.';
             }
             list.innerHTML = '';
             loading.style.display = '';
@@ -6098,7 +6098,7 @@
             },
             { title: 'My Credentials', minRole: 2, body:
                 'Some entries use credential variables like <code>$domain_username</code>. Before connecting, set your personal credentials:' +
-                '<br><br>Click <span class="onboard-hl">Settings</span> &rarr; <span class="onboard-hl">My Credentials</span> to fill in your values. They are stored securely in Vault and applied automatically when you connect.'
+                '<br><br>Click <span class="onboard-hl">Settings</span> &rarr; <span class="onboard-hl">My Credentials</span> to fill in your values. They are stored encrypted on the server and applied automatically when you connect.'
             },
             { title: 'Connect vs Login', minRole: 2, body:
                 'Connections entries have two connection modes:' +

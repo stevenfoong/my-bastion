@@ -3019,7 +3019,7 @@ pub(crate) async fn lend_folder_defaults<S: DefaultsSource>(
             }
         }
         Ok(None) => {}
-        Err(err) => tracing::warn!("Failed to read folder defaults from Vault: {}", err),
+        Err(err) => tracing::warn!("Failed to read folder defaults: {}", err),
     }
     ab_entry
 }
@@ -4485,7 +4485,7 @@ async fn resolve_adhoc_entry<S: UserCredentialSource>(
         return Ok(entry);
     };
     let user_creds = creds.user_credentials(email).await.unwrap_or_else(|e| {
-        tracing::warn!("Failed to read user credentials from Vault: {}", e);
+        tracing::warn!("Failed to read user credentials: {}", e);
         std::collections::HashMap::new()
     });
     crate::connections::resolve_credential_variables(&entry, &user_creds)
@@ -7380,7 +7380,7 @@ pub async fn quick_connect(
         if !vault.is_available().await {
             return quick_connect_error(
                 StatusCode::SERVICE_UNAVAILABLE,
-                "Address book is temporarily unavailable (Vault offline).",
+                "Address book is temporarily unavailable (secret store offline).",
             );
         }
 
@@ -7448,7 +7448,7 @@ pub async fn quick_connect(
                         }
                     }
                     Err(e) => {
-                        tracing::warn!("Failed to read user credentials from Vault: {}", e);
+                        tracing::warn!("Failed to read user credentials: {}", e);
                         ab_entry
                     }
                 }
