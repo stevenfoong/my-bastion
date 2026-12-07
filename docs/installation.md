@@ -161,7 +161,7 @@ docker compose logs mybastion     # the first admin API key (shown once)
 Open `https://<host>:8089` and sign in with that key under "API key".
 
 - **The image.** Compose pulls `ghcr.io/stevenfoong/mybastion:latest`, or
-  the version in `MYBASTION_VERSION` (for example `2.0.0`); releases publish
+  the version in `MYBASTION_VERSION` (for example `2.0.1`); releases publish
   amd64 and arm64. To build it yourself instead, run the same steps in a
   clone of the repository with `docker compose build` before `up`. The build
   compiles guacd and My Bastion: allow 15 to 30 minutes and a few GB of
@@ -169,12 +169,10 @@ Open `https://<host>:8089` and sign in with that key under "API key".
 - **The configuration.** The image's own is
   [`contrib/docker/mybastion.toml`](../contrib/docker/mybastion.toml). On
   first start the container copies it to `/etc/mybastion/mybastion.toml` in
-  the config volume and runs with it. To change it, copy it out and edit it:
-  `docker compose cp mybastion:/etc/mybastion/mybastion.toml .`, then
-  uncomment the mount in `docker-compose.yml` (read-only, in place of the
-  image's) and run `docker compose up -d`. After later edits,
-  `docker compose restart mybastion`. A new image does not change the copy in
-  the volume; compare yours with the new default after an upgrade.
+  the config volume and runs with it. To change it, see
+  [Changing the configuration](#changing-the-configuration). A new image does
+  not change the copy in the volume; compare yours with the new default after
+  an upgrade.
 - **Networks.** Sessions may only reach the networks in
   `ssh_allowed_networks`, `rdp_allowed_networks` and `vnc_allowed_networks`.
   The default outside Docker is localhost, which inside a container is the
@@ -216,6 +214,41 @@ then uncomment `security_opt` in `docker-compose.yml` and run
 `docker compose up -d`. SSH, RDP and VNC sessions don't need it. The
 profile is Docker's default with only that change; see
 [Web sessions: Running under Docker](web-sessions.md#running-under-docker).
+
+### Changing the configuration
+
+Run these in the directory that holds `docker-compose.yml`, with the container running:
+
+1. Copy the configuration out of the container:
+
+   ```bash
+   docker compose cp mybastion:/etc/mybastion/mybastion.toml .
+   ```
+
+2. Edit `mybastion.toml`. For example, to let SSH sessions reach one network and one public server:
+
+   ```toml
+   ssh_allowed_networks = ["192.168.10.0/24", "203.0.113.10/32"]
+   ```
+
+3. In `docker-compose.yml`, under `volumes:`, remove the `# ` in front of these lines, so that they read:
+
+   ```yaml
+         - type: bind
+           source: ./mybastion.toml
+           target: /etc/mybastion/mybastion.toml
+           read_only: true
+           bind:
+             create_host_path: false
+   ```
+
+4. Recreate the container with your file mounted. Connections, users and recordings are kept:
+
+   ```bash
+   docker compose up -d
+   ```
+
+After later edits to `mybastion.toml`, `docker compose restart mybastion` is enough. If the container does not come back, `docker compose logs mybastion` names the mistake. Keep the file readable by everyone (`chmod 644`), since the container runs as its own user, and put secrets such as `OIDC_CLIENT_SECRET` in `.env` instead.
 
 ### Coming from Guacamole
 

@@ -160,7 +160,7 @@ sudo systemctl enable --now mybastion
 
 ### Docker
 
-The image is published as `ghcr.io/stevenfoong/mybastion` (`latest` or a version such as `2.0.0`, amd64 and arm64) and carries its own configuration, so the compose file is all a deployment needs:
+The image is published as `ghcr.io/stevenfoong/mybastion` (`latest` or a version such as `2.0.1`, amd64 and arm64) and carries its own configuration, so the compose file is all a deployment needs:
 
 ```bash
 mkdir mybastion && cd mybastion
@@ -170,9 +170,46 @@ docker compose up -d
 docker compose logs mybastion   # the first admin API key, shown once
 ```
 
-Open `https://<host>:8089` and sign in with that key. Sessions may reach the private networks (10/8, 172.16/12, 192.168/16) out of the box. To change that or anything else, copy the configuration out, edit it and mount it read-only: the commented lines in `docker-compose.yml` show how. Web browser sessions also need a seccomp profile, which the image carries for you to copy out; see [Web sessions: Running under Docker](docs/web-sessions.md#running-under-docker).
+Open `https://<host>:8089` and sign in with that key. Sessions may reach the private networks (10/8, 172.16/12, 192.168/16) out of the box. To change that or anything else, see [Changing the configuration](#changing-the-configuration) below. Web browser sessions also need a seccomp profile, which the image carries for you to copy out; see [Web sessions: Running under Docker](docs/web-sessions.md#running-under-docker).
 
-To update: `docker compose pull && docker compose up -d`. To pin a version, add `MYBASTION_VERSION=2.0.0` to `.env`. To build the image yourself, run `docker compose build` in a clone of the repository. Settings, volumes, backups and importing from Guacamole: [Installation: Docker](docs/installation.md#option-c-docker).
+To update: `docker compose pull && docker compose up -d`. To pin a version, add `MYBASTION_VERSION=2.0.1` (or later) to `.env`. To build the image yourself, run `docker compose build` in a clone of the repository. Settings, volumes, backups and importing from Guacamole: [Installation: Docker](docs/installation.md#option-c-docker).
+
+#### Changing the configuration
+
+Run these in the directory that holds `docker-compose.yml`, with the container running:
+
+1. Copy the configuration out of the container:
+
+   ```bash
+   docker compose cp mybastion:/etc/mybastion/mybastion.toml .
+   ```
+
+2. Edit `mybastion.toml`. For example, to let SSH sessions reach one network and one public server:
+
+   ```toml
+   ssh_allowed_networks = ["192.168.10.0/24", "203.0.113.10/32"]
+   ```
+
+3. In `docker-compose.yml`, under `volumes:`, remove the `# ` in front of these lines, so that they read:
+
+   ```yaml
+         - type: bind
+           source: ./mybastion.toml
+           target: /etc/mybastion/mybastion.toml
+           read_only: true
+           bind:
+             create_host_path: false
+   ```
+
+4. Recreate the container with your file mounted. Connections, users and recordings are kept:
+
+   ```bash
+   docker compose up -d
+   ```
+
+After later edits to `mybastion.toml`, `docker compose restart mybastion` is enough. If the container does not come back, `docker compose logs mybastion` names the mistake. Keep the file readable by everyone (`chmod 644`), since the container runs as its own user, and put secrets such as `OIDC_CLIENT_SECRET` in `.env` instead.
+
+#### VDI
 
 For VDI support, mount the Docker socket:
 
