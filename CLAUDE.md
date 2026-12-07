@@ -115,6 +115,8 @@ a phase. Status:
 - `src/browser.rs`, `src/vdi/`, `src/pve.rs` — web, VDI, Proxmox sessions
 - `static/` — web UI; `static/guac/` is the Apache Guacamole JS client
 - `install.sh` (Debian 13 from source), `install-release.sh` (tarball),
+  `install-docker.sh` (asks, writes `.env` and the `MYBASTION_DATA` folders for
+  the image's fixed uid 996, starts Compose),
   `debian/`, `mybastion.spec`, `Dockerfile` + `entrypoint.sh`,
   `docker-compose.yml` (`contrib/docker/mybastion.toml` is the image's own
   config, copied into the config volume on first start; a mounted file and
@@ -244,6 +246,9 @@ image in `contrib/vdi-test-image/`).
   wss:// with recordings, restart and recreate keep everything, Guacamole
   import, the mounted-config and seccomp opt-ins (`MYBASTION_IMAGE=` to
   reuse a built image)
+- `tests/test_install_docker.sh` — live (docker, sudo, internet):
+  `install-docker.sh` with the newest published image: folders, `.env`, first
+  start, running it again, leaving other programs' files alone
 - `tests/e2e/` — Playwright specs against the static UI with a stubbed API
 - Remote test machine (Debian 13, Rust and OpenBao installed): see project
   memory for host, key and the `ec2-test.bat` start/stop helper.

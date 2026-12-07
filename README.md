@@ -160,7 +160,17 @@ sudo systemctl enable --now mybastion
 
 ### Docker
 
-The image is published as `ghcr.io/stevenfoong/mybastion` (`latest` or a version such as `2.0.2`, amd64 and arm64) and carries its own configuration, so the compose file is all a deployment needs:
+The image is published as `ghcr.io/stevenfoong/mybastion` (`latest` or a version such as `2.0.2`, amd64 and arm64) and carries its own configuration. On a Linux server, the setup script asks for the data folder (default `/data/mybastion`) and the settings, creates the folders and `.env`, and can start it for you:
+
+```bash
+mkdir mybastion && cd mybastion
+curl -fsSLO https://raw.githubusercontent.com/stevenfoong/my-bastion/main/install-docker.sh
+bash install-docker.sh
+```
+
+It offers to install Docker if there is none. Run it again in the same folder to change a setting or move to the newest version.
+
+Or by hand, with the data in Docker volumes. The compose file is all a deployment needs:
 
 ```bash
 mkdir mybastion && cd mybastion
@@ -176,7 +186,9 @@ To update: `docker compose pull && docker compose up -d`. To pin a version, add 
 
 #### Changing the configuration
 
-Run these in the directory that holds `docker-compose.yml`, with the container running:
+If you used the setup script, edit `config/mybastion.toml` in the data folder (with `sudo`), then run `docker compose restart mybastion`.
+
+Otherwise, run these in the directory that holds `docker-compose.yml`, with the container running:
 
 1. Copy the configuration out of the container:
 
