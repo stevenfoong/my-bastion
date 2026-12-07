@@ -176,7 +176,8 @@ Config is found via `--config`, else `/etc/mybastion/mybastion.toml`;
   `--use-angle=swiftshader`, `--disable-gpu-*`, `--disable-dev-shm-usage`; each
   session gets its own `--user-data-dir`.
 - CI (`.github/workflows/ci.yml`) runs `cargo fmt --check`,
-  `cargo clippy -- -D warnings`, `cargo test` on Debian trixie. Releases
+  `cargo clippy -- -D warnings`, `cargo test` on Debian trixie; it is skipped
+  when only documentation changed (`*.md`, `.env.example`). Releases
   (`release.yml`, on `v*` tags) build .deb/tarballs and push
   `ghcr.io/stevenfoong/mybastion`.
 

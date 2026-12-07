@@ -1,9 +1,23 @@
+# Changed for My Bastion (2026). Derived from sol1/rustguac, Apache-2.0; see NOTICE.
 name: CI
 
+# Skipped when every changed file is documentation. One other file in the
+# same push or pull request, and everything runs. (If a check here is ever
+# made required on main, a skipped run would leave it pending.)
 on:
   push:
     branches: [main]
+    paths-ignore:
+      - "**.md"
+      - ".env.example"
+      - "LICENSE"
+      - "NOTICE"
   pull_request:
+    paths-ignore:
+      - "**.md"
+      - ".env.example"
+      - "LICENSE"
+      - "NOTICE"
 
 jobs:
   check:
