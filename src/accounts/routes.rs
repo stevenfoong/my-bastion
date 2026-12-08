@@ -161,9 +161,13 @@ impl Accounts {
         let digits = code.chars().filter(char::is_ascii_digit).count();
         let others = code.chars().any(|c| c.is_ascii_alphabetic());
         if digits == 6 && !others {
+            let row = self.with_db(move |c| store::get(c, user_id)).await?;
+            let Some(totp_ref) = row.and_then(|r| r.totp_ref) else {
+                return Ok(false);
+            };
             let secret = self
                 .conns
-                .get_server_secret(&totp_name(user_id))
+                .get_server_secret(&totp_name(&totp_ref))
                 .await
                 .map_err(no_store)?;
             let step = secret.and_then(|s| super::totp_step(&s, code, policy_store::now_secs()));
@@ -182,18 +186,39 @@ impl Accounts {
 
     /// Keep the secret and turn 2FA on; returns the recovery codes.
     async fn enroll(&self, user_id: i64, secret: &str, step: i64) -> Result<Vec<String>, Response> {
+        let totp_ref = uuid::Uuid::new_v4().to_string();
         self.conns
-            .put_server_secret(&totp_name(user_id), secret)
+            .put_server_secret(&totp_name(&totp_ref), secret)
             .await
             .map_err(no_store)?;
         let (codes, hashes) = super::new_recovery_codes();
         let on = self
-            .with_db(move |c| store::enable_totp(c, user_id, step, &hashes))
+            .with_db(move |c| store::enable_totp(c, user_id, &totp_ref, step, &hashes))
             .await?;
         if !on {
             return Err(error(StatusCode::NOT_FOUND, "no password account"));
         }
         Ok(codes)
+    }
+
+    /// Turn 2FA off (`remove_password`: and the password with it), and forget
+    /// its secret. False when there was nothing to do.
+    async fn forget(&self, user_id: i64, remove_password: bool) -> Result<bool, Response> {
+        let (row, done) = self
+            .with_db(move |c| {
+                let row = store::get(c, user_id)?;
+                let done = if remove_password {
+                    store::remove(c, user_id)?
+                } else {
+                    store::disable_totp(c, user_id)?
+                };
+                Ok((row, done))
+            })
+            .await?;
+        if let Some(totp_ref) = row.and_then(|r| r.totp_ref) {
+            let _ = self.conns.delete_server_secret(&totp_name(&totp_ref)).await;
+        }
+        Ok(done)
     }
 
     fn enrollment(&self, email: &str, secret: &str) -> serde_json::Value {
@@ -285,9 +310,9 @@ impl Accounts {
     }
 }
 
-/// Where a user's TOTP secret is in the secret store.
-fn totp_name(user_id: i64) -> String {
-    format!("totp/{user_id}")
+/// Where a TOTP secret is in the secret store.
+fn totp_name(totp_ref: &str) -> String {
+    format!("totp/{totp_ref}")
 }
 
 fn start_again() -> Response {
@@ -708,9 +733,7 @@ pub async fn totp_disable(
     }
     let ip = ip_of(&headers, addr, trusted);
     let user = me_with_code(&s, identity, req).await?;
-    let id = user.id;
-    s.with_db(move |c| store::disable_totp(c, id)).await?;
-    let _ = s.conns.delete_server_secret(&totp_name(id)).await;
+    s.forget(user.id, false).await?;
     s.audit("2fa_disabled", &user.email, &user.email, &ip, "")
         .await;
     Ok(Json(json!({ "ok": true })).into_response())
@@ -797,10 +820,8 @@ pub async fn admin_remove_password(
 ) -> Result<Response, Response> {
     let ip = ip_of(&headers, addr, trusted);
     let (by, user) = admin_and_user(&s, identity, email).await?;
-    let id = user.id;
-    if s.with_db(move |c| store::remove(c, id)).await? {
-        s.end_sessions(id, None).await?;
-        let _ = s.conns.delete_server_secret(&totp_name(id)).await;
+    if s.forget(user.id, true).await? {
+        s.end_sessions(user.id, None).await?;
         s.audit("password_removed", &by, &user.email, &ip, "").await;
     }
     Ok(Json(json!({ "ok": true })).into_response())
@@ -817,10 +838,8 @@ pub async fn admin_reset_totp(
 ) -> Result<Response, Response> {
     let ip = ip_of(&headers, addr, trusted);
     let (by, user) = admin_and_user(&s, identity, email).await?;
-    let id = user.id;
-    if s.with_db(move |c| store::disable_totp(c, id)).await? {
-        s.end_sessions(id, None).await?;
-        let _ = s.conns.delete_server_secret(&totp_name(id)).await;
+    if s.forget(user.id, false).await? {
+        s.end_sessions(user.id, None).await?;
         s.audit("2fa_reset", &by, &user.email, &ip, "").await;
     }
     Ok(Json(json!({ "ok": true })).into_response())

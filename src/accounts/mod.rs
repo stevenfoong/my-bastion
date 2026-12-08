@@ -8,7 +8,7 @@
 //!
 //! A password account is a row in `users` like a single sign-on one, so
 //! roles, folder access, policies and audit treat both the same. TOTP
-//! secrets are in the secret store (`<base>/totp/<user id>`), not in the main
+//! secrets are in the secret store (`<base>/totp/<random id>`), not in the main
 //! database, so a copy of that database alone has neither factor in clear.
 
 pub mod routes;

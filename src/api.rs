@@ -2519,7 +2519,7 @@ impl Connections {
         self.store().await?.delete_oauth_secret(grant_id).await
     }
 
-    /// A secret of the server's own, such as `totp/<user id>`.
+    /// A secret of the server's own, such as `totp/<random id>`.
     pub async fn get_server_secret(&self, name: &str) -> Result<Option<String>, ConnectionError> {
         self.store().await?.get_server_secret(name).await
     }

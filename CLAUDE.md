@@ -59,7 +59,7 @@ a phase. Status:
   sign-in tickets), `store.rs` (`user_passwords` table), `routes.rs`
   (`/api/auth/password` in steps, `/api/auth/setup` for the first admin
   account with an API key, `/api/me/*`, admin resets). TOTP secrets live in
-  the secret store (`<base>/totp/<user id>`, `put_server_secret`)
+  the secret store (`<base>/totp/<random id>`, `put_server_secret`)
 - `src/connections/` — `ConnectionStore` over a `SecretStore`: `model.rs`
   (entries, folder config), `folders.rs` (listing, ACL walk, folder delete),
   `entries.rs`, `defaults.rs` (folder default credentials), `credentials.rs`

@@ -191,7 +191,7 @@ impl ConnectionStore {
         }
     }
 
-    /// A secret of the server's own (a TOTP secret at `totp/<user id>`), at
+    /// A secret of the server's own (a TOTP secret at `totp/<random id>`), at
     /// `<base_path>/<name>`.
     pub async fn get_server_secret(&self, name: &str) -> Result<Option<String>, ConnectionError> {
         let path = format!("{}/{}", self.base_path, name);

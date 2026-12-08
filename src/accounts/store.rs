@@ -13,6 +13,9 @@ pub struct PasswordRow {
     /// When a temporary password stops working (Unix seconds).
     pub expires_at: Option<i64>,
     pub totp_enabled: bool,
+    /// Where the TOTP secret is in the secret store (`totp/<ref>`). Random:
+    /// servers sharing a Vault have the same user ids.
+    pub totp_ref: Option<String>,
     pub recovery_left: usize,
 }
 
@@ -24,6 +27,7 @@ pub fn migrate(conn: &Connection) -> rusqlite::Result<()> {
             must_change     INTEGER NOT NULL DEFAULT 0,
             expires_at      INTEGER,
             totp_enabled    INTEGER NOT NULL DEFAULT 0,
+            totp_ref        TEXT,
             totp_last_step  INTEGER NOT NULL DEFAULT 0,
             recovery_hashes TEXT NOT NULL DEFAULT ''
         );",
@@ -32,7 +36,7 @@ pub fn migrate(conn: &Connection) -> rusqlite::Result<()> {
 
 pub fn get(conn: &Connection, user_id: i64) -> rusqlite::Result<Option<PasswordRow>> {
     conn.query_row(
-        "SELECT password_hash, must_change, expires_at, totp_enabled, recovery_hashes
+        "SELECT password_hash, must_change, expires_at, totp_enabled, recovery_hashes, totp_ref
          FROM user_passwords WHERE user_id = ?1",
         params![user_id],
         |r| {
@@ -42,6 +46,7 @@ pub fn get(conn: &Connection, user_id: i64) -> rusqlite::Result<Option<PasswordR
                 expires_at: r.get(2)?,
                 totp_enabled: r.get(3)?,
                 recovery_left: r.get::<_, String>(4)?.split_whitespace().count(),
+                totp_ref: r.get(5)?,
             })
         },
     )
@@ -103,20 +108,22 @@ pub fn remove(conn: &Connection, user_id: i64) -> rusqlite::Result<bool> {
 pub fn enable_totp(
     conn: &Connection,
     user_id: i64,
+    totp_ref: &str,
     step: i64,
     recovery_hashes: &[String],
 ) -> rusqlite::Result<bool> {
     let n = conn.execute(
-        "UPDATE user_passwords SET totp_enabled = 1, totp_last_step = ?2, recovery_hashes = ?3
+        "UPDATE user_passwords SET totp_enabled = 1, totp_last_step = ?2, recovery_hashes = ?3, totp_ref = ?4
          WHERE user_id = ?1",
-        params![user_id, step, recovery_hashes.join("\n")],
+        params![user_id, step, recovery_hashes.join("\n"), totp_ref],
     )?;
     Ok(n > 0)
 }
 
 pub fn disable_totp(conn: &Connection, user_id: i64) -> rusqlite::Result<bool> {
     let n = conn.execute(
-        "UPDATE user_passwords SET totp_enabled = 0, totp_last_step = 0, recovery_hashes = ''
+        "UPDATE user_passwords SET totp_enabled = 0, totp_last_step = 0, recovery_hashes = '',
+             totp_ref = NULL
          WHERE user_id = ?1 AND totp_enabled = 1",
         params![user_id],
     )?;
@@ -187,7 +194,7 @@ mod tests {
         let row = get(&c, 2).unwrap().unwrap();
         assert!(row.must_change && row.expires_at == Some(99) && !row.totp_enabled);
 
-        assert!(enable_totp(&c, 2, 10, &["a".into(), "b".into()]).unwrap());
+        assert!(enable_totp(&c, 2, "ref", 10, &["a".into(), "b".into()]).unwrap());
         // A reset keeps 2FA on.
         set_password(&c, 2, "h2", None).unwrap();
         let row = get(&c, 2).unwrap().unwrap();
