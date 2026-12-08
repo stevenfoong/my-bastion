@@ -84,7 +84,7 @@ and alerting, and never blocks anything.
 
 - Line editing is followed: backspace, delete, cursor keys, Home/End,
   Ctrl+A/E/U/K/W/H, and Ctrl+C (the line is dropped). So are pastes
-  (Ctrl+Shift+V, or the right or middle mouse button) of text the browser
+  (Ctrl+V, Ctrl+Shift+V, or the right or middle mouse button) of text the browser
   sent to the session's clipboard; such lines are marked **pasted**.
 - Tab completion, history (Up/Down, Ctrl+R), Alt and Escape sequences change
   the line in ways only the shell knows: the line is marked **uncertain**.
