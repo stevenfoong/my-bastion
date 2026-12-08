@@ -389,6 +389,8 @@
         // show in the in-fullscreen top bar. Populated from the same fetch.
         var entryDisplayName = '';
         var wantFullscreen = false;
+        var terminalSession = false; // ssh: guacd draws the terminal, and Ctrl+V is not paste there
+        var pasteDisabled = false;   // by the entry, a policy or a view-only link
         var bitmapSession = false;   // rdp/vnc: a server-side resize is slow and visible
         var fsEverEntered = false;   // after the first fullscreen, size to the window again
         // #257: the launcher adds ?fs=1 for a fullscreen-on-connect entry. We
@@ -490,7 +492,10 @@
         } else if (shareToken) {
             fetch('/api/sessions/' + sessionId + '/banner?token=' + encodeURIComponent(shareToken))
             .then(function(res) { return res.ok ? res.json() : null; })
-            .then(function(data) { return showBanner(data && data.banner); })
+            .then(function(data) {
+                pasteDisabled = !!(data && data.paste_disabled);
+                return showBanner(data && data.banner);
+            })
             .then(function() { startGuacamole(); })
             .catch(function() { startGuacamole(); });
         } else {
@@ -513,6 +518,8 @@
                 if (session && session.fullscreen_on_connect && !embedded && !windowed) wantFullscreen = true;
                 bitmapSession = !!(session && (session.session_type === 'rdp' || session.session_type === 'vnc'));
                 if (session && session.autohide_side_tabs) wantAutohideTabs = true;
+                terminalSession = !!(session && session.session_type === 'ssh');
+                pasteDisabled = !!(session && session.paste_disabled);
                 return showBanner(session.banner);
             })
             .then(function() { startGuacamole(); })
@@ -701,7 +708,7 @@
                         '<button id="cp-close" style="background:none;border:none;color:var(--text-dim);font-size:1.6em;cursor:pointer;font-family:var(--font, system-ui, sans-serif);padding:0 0.3em;">&times;</button>' +
                     '</div>' +
                     '<div style="flex:1;display:flex;flex-direction:column;padding:1em;gap:0.8em;overflow-y:auto;min-height:0;">' +
-                        '<div style="color:var(--text-muted);font-size:0.95em;">Shared clipboard. Paste text below and click Send, or copy text received from the remote session.</div>' +
+                        '<div id="cp-intro" style="color:var(--text-muted);font-size:0.95em;"></div>' +
                         '<textarea id="cp-text" style="flex:1;min-height:150px;width:100%;background:var(--input);border:1px solid var(--border);color:var(--text);font-family:var(--font, system-ui, sans-serif);font-size:1em;padding:0.6em;resize:none;border-radius:3px;box-sizing:border-box;" placeholder="Paste text here..."></textarea>' +
                         '<div style="display:flex;gap:0.6em;flex-wrap:wrap;">' +
                             '<button id="cp-send" style="padding:0.4em 0.8em;background:var(--accent);color:var(--bg);font-weight:bold;border:none;font-family:var(--font, system-ui, sans-serif);font-size:0.95em;border-radius:3px;cursor:pointer;">Send to session</button>' +
@@ -732,7 +739,19 @@
                     if (panelOpen) toggleClipboardPanel();
                 });
                 document.getElementById('cp-send').addEventListener('click', function() {
-                    if (clipboardTextarea.value) sendClipboardToRemote(clipboardTextarea.value);
+                    var text = clipboardTextarea.value;
+                    if (!text) return;
+                    if (pasteDisabled) {
+                        setClipboardStatus('Pasting into this session is turned off.');
+                    } else if (terminalSession) {
+                        // Close the panel: the terminal then has the
+                        // keyboard, ready for Enter.
+                        toggleClipboardPanel();
+                        pasteIntoTerminal(text);
+                    } else {
+                        sendClipboardToRemote(text);
+                        setClipboardStatus('Sent (' + text.length + ' chars). Now paste it in the session.');
+                    }
                 });
                 document.getElementById('cp-copy').addEventListener('click', function() {
                     var text = clipboardTextarea.value;
@@ -776,6 +795,9 @@
             client.onargv = function(stream, mimetype, name) {
                 var reader = new Guacamole.StringReader(stream);
                 var buf = '';
+                // Only a terminal has a font size. Share links and tickets
+                // learn the session type from this alone.
+                if (name === 'font-size') terminalSession = true;
                 reader.ontext = function(t) { buf += t; };
                 reader.onend = function() {
                     if (name !== 'secondary-monitors') return;
@@ -830,13 +852,30 @@
 
             // ── Send clipboard to remote ──
             function sendClipboardToRemote(text) {
+                // In a terminal a line break at the end would run the
+                // command the moment it is pasted. Leave Enter to the user.
+                if (terminalSession) text = text.replace(/[\r\n]+$/, '');
                 var stream = client.createClipboardStream('text/plain');
                 var writer = new Guacamole.StringWriter(stream);
                 for (var i = 0; i < text.length; i += 4096) {
                     writer.sendText(text.substring(i, i + 4096));
                 }
                 writer.sendEnd();
-                setClipboardStatus('Sent to session (' + text.length + ' chars).');
+            }
+
+            // guacd's terminal pastes its clipboard on Ctrl + capital V. Ctrl
+            // is sent too, unless the remote already has it down: by now the
+            // user may have let go of it.
+            function pasteIntoTerminal(text) {
+                if (text) {
+                    sendClipboardToRemote(text);
+                    remoteClipboard = text;
+                }
+                var ctrlDown = keyboard.pressed[0xFFE3] || keyboard.pressed[0xFFE4];
+                if (!ctrlDown) client.sendKeyEvent(1, 0xFFE3);
+                client.sendKeyEvent(1, 0x56); // V down
+                client.sendKeyEvent(0, 0x56); // V up
+                if (!ctrlDown) client.sendKeyEvent(0, 0xFFE3);
             }
 
             // ── Toggle panel ──
@@ -844,6 +883,11 @@
                 panelOpen = !panelOpen;
                 if (panelOpen) {
                     buildClipboardPanel();
+                    document.getElementById('cp-send').textContent =
+                        terminalSession ? 'Paste into terminal' : 'Send to session';
+                    document.getElementById('cp-intro').textContent = terminalSession
+                        ? 'Paste text below and click Paste into terminal, or copy text received from the session. With several lines, all but the last run at once.'
+                        : 'Shared clipboard. Put text below, click Send, then paste it in the session. Or copy text received from the session.';
                     clipboardPanel.style.display = 'flex';
                     clipboardTextarea.value = remoteClipboard;
                     clipboardTextarea.focus();
@@ -2126,6 +2170,27 @@
             // handler on displayEl). Reads browser clipboard, syncs to remote,
             // then sends key events. Firefox shows a one-time permission popup.
             var _pasteIntercepted = false;
+            // SSH: Ctrl+V, Ctrl+Shift+V and Cmd+V all paste. Forwarded as it
+            // is, Ctrl+V would be the shell's "insert the next key as is".
+            // With pasting off, the keys keep their terminal meaning.
+            document.addEventListener('keydown', function(e) {
+                if (e.key !== 'v' && e.key !== 'V') return;
+                // A Mac sends no keyup for a key released while Cmd is down,
+                // so a new press starts afresh.
+                if (!e.repeat) _pasteIntercepted = false;
+                if (!terminalSession || pasteDisabled) return;
+                if (/^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName)) return;
+                if (e.repeat ? !_pasteIntercepted : (!(e.ctrlKey || e.metaKey) || e.altKey)) return;
+                e.stopImmediatePropagation();
+                e.preventDefault();
+                _pasteIntercepted = true;
+                if (e.repeat) return; // once per key press
+                // Browser clipboard not readable (no HTTPS, or not allowed):
+                // paste what the terminal has.
+                var read = navigator.clipboard && navigator.clipboard.readText
+                    ? navigator.clipboard.readText() : Promise.resolve('');
+                read.catch(function() { return ''; }).then(pasteIntoTerminal);
+            }, true);
             document.addEventListener('keydown', function(e) {
                 if ((e.ctrlKey || e.metaKey) && (e.key === 'v' || e.key === 'V') && !e.altKey && !e.repeat && !panelOpen) {
                     if (navigator.clipboard && navigator.clipboard.readText) {

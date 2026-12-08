@@ -2076,11 +2076,8 @@ pub async fn get_session_banner(
     Path(id): Path<Uuid>,
     Query(query): Query<BannerQuery>,
 ) -> impl IntoResponse {
-    if !manager
-        .validate_share_token(id, &query.token)
-        .await
-        .is_valid()
-    {
+    let access = manager.validate_share_token(id, &query.token).await;
+    if !access.is_valid() {
         return (
             StatusCode::FORBIDDEN,
             Json(json!({"error": "invalid share token"})),
@@ -2089,7 +2086,11 @@ pub async fn get_session_banner(
     }
 
     match manager.get_session(id).await {
-        Some(info) => Json(json!({ "banner": info.banner })).into_response(),
+        Some(info) => Json(json!({
+            "banner": info.banner,
+            "paste_disabled": info.paste_disabled || access.is_read_only(),
+        }))
+        .into_response(),
         None => (
             StatusCode::NOT_FOUND,
             Json(json!({"error": "session not found"})),

@@ -362,7 +362,7 @@ The token is valid for 10 minutes and every use is written to the audit log. A s
 
 ### `GET /api/sessions/:id/banner`
 
-Get session banner text. Authenticates via share token (not credentials). Used for the ephemeral keypair banner display.
+Get session banner text. Authenticates via share token (not credentials). Used for the ephemeral keypair banner display. `paste_disabled` is true when text from this viewer does not reach the session: pasting is off, or the link is view-only.
 
 ## Connecting to a session
 

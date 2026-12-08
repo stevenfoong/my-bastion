@@ -427,6 +427,10 @@ pub struct SessionInfo {
     /// client.html from the /api/sessions/:id fetch; omitted when false.
     #[serde(skip_serializing_if = "std::ops::Not::not")]
     pub autohide_side_tabs: bool,
+    /// Text from the browser does not reach the session: the entry or a
+    /// policy turns pasting off. Omitted when false.
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub paste_disabled: bool,
 }
 
 /// Internal session state including the guacd connection.
@@ -497,6 +501,8 @@ pub struct Session {
     /// session was created from. Compared, never logged or served, when a
     /// repeat Connect asks to reuse a Pending session.
     pub reuse_fingerprint: String,
+    /// Pasting is off, by the entry or by a policy.
+    pub paste_disabled: bool,
     /// Copied from the source entry's `autohide_side_tabs` flag.
     /// Surfaced in `SessionInfo` so client.html can auto-hide the
     /// clipboard/files side tabs.
@@ -867,6 +873,7 @@ impl Session {
             thumbnail_url: Some(format!("/api/sessions/{}/thumbnail", self.id)),
             fullscreen_on_connect: self.fullscreen_on_connect,
             autohide_side_tabs: self.autohide_side_tabs,
+            paste_disabled: self.paste_disabled,
         }
     }
 }
@@ -2184,6 +2191,7 @@ impl SessionManager {
             fullscreen_on_connect: req.fullscreen_on_connect.unwrap_or(false),
             reuse_fingerprint,
             autohide_side_tabs: req.autohide_side_tabs.unwrap_or(false),
+            paste_disabled: req.disable_paste.unwrap_or(false),
         };
 
         let info = session.info();
@@ -3546,6 +3554,7 @@ mod tests {
             fullscreen_on_connect: false,
             reuse_fingerprint: String::new(),
             autohide_side_tabs: false,
+            paste_disabled: false,
         }
     }
 

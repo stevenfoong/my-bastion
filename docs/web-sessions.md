@@ -450,6 +450,7 @@ The session page supports a small set of browser-side shortcuts:
 |----------|--------|-------|
 | `Ctrl+Alt+Shift` | Toggle the clipboard side panel | Works globally on the session page (capture phase), including when the remote display is focused. |
 | `Ctrl+V` (Windows/Linux) or `Cmd+V` (macOS) | Sync browser clipboard text to the remote session, then send paste | If clipboard API access is available, My Bastion reads local clipboard text and sends it to the remote before forwarding the paste key event. |
+| `Ctrl+V`, `Ctrl+Shift+V` or `Cmd+V` in an SSH session | Paste the browser clipboard into the terminal | A line break at the end is left out, so a command waits for Enter; with several lines, all but the last run at once. Without clipboard access (no HTTPS, or not allowed in the browser) the terminal's own clipboard is pasted. The right and middle mouse buttons paste too. With `disable_paste` the keys go to the terminal as they are. |
 | `Esc` (browser fullscreen) | Exit fullscreen | Browser-native fullscreen key. My Bastion may request keyboard lock while in fullscreen; if lock is unavailable, an on-screen notice reminds users to press Esc. |
 
 Additional behavior:
