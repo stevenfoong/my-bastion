@@ -54,6 +54,12 @@ a phase. Status:
 - `src/config.rs` — TOML config with defaults
 - `src/auth.rs` — API key auth (SHA-256, IP allowlists, expiry), roles
 - `src/oidc.rs` — OIDC login, callback, logout, group extraction
+- `src/accounts/` — password accounts (`[password_login]`, on by default):
+  `mod.rs` (Argon2id, TOTP, recovery codes, the pause after wrong attempts,
+  sign-in tickets), `store.rs` (`user_passwords` table), `routes.rs`
+  (`/api/auth/password` in steps, `/api/auth/setup` for the first admin
+  account with an API key, `/api/me/*`, admin resets). TOTP secrets live in
+  the secret store (`<base>/totp/<user id>`, `put_server_secret`)
 - `src/connections/` — `ConnectionStore` over a `SecretStore`: `model.rs`
   (entries, folder config), `folders.rs` (listing, ACL walk, folder delete),
   `entries.rs`, `defaults.rs` (folder default credentials), `credentials.rs`
@@ -204,6 +210,9 @@ image in `contrib/vdi-test-image/`).
   self-approval refused, deny wins, expiry, audit
 - `tests/test_policy_run_ssh.sh` — live: commands through the bastion against
   the machine's own sshd (temporary key): deny/approval patterns, jump host
+- `tests/test_password_login.sh` — live: first admin account, password
+  changes, 2FA and recovery codes, temporary passwords, the pause,
+  `require_2fa`, the CLI, audit without secrets
 - `tests/test_telegram_approval.sh` — live: Telegram linking and decisions
   against a fake Bot API (`tests/fake_telegram.py`), web-only + fresh sign-in
 - `tests/test_policy_transfer.sh` — live: clipboard/upload filtering on a

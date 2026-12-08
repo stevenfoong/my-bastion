@@ -13,7 +13,7 @@ No authentication required. Returns 200 OK when the server is running.
 
 ### `GET /api/connect`
 
-Quick-connect endpoint for external integrations (e.g., NetBox Custom Links). Creates a session and redirects to the client page. If the user is not authenticated and OIDC is configured, redirects to SSO login and back after authentication.
+Quick-connect endpoint for external integrations (e.g., NetBox Custom Links). Creates a session and redirects to the client page. If the user is not authenticated, redirects to the sign-in page (or straight to SSO when nobody has a password) and back afterwards.
 
 **Ad-hoc mode** (poweruser+):
 
@@ -442,11 +442,11 @@ Delete a recording file. Requires **admin** role.
 
 ### `GET /api/users`
 
-List all OIDC users.
+List all users. `has_password` and `totp_enabled` say whether each can sign in with a password, and has 2FA on.
 
 ### `POST /api/users`
 
-Add a user ahead of their first OIDC login, which is how anyone gets in when `[oidc] auto_create_users = false`.
+Add a user: before giving them a password, or ahead of their first OIDC login (the only way in when `[oidc] auto_create_users = false`).
 
 ```json
 { "email": "jsmith@example.com", "role": "operator", "name": "J Smith" }
@@ -481,6 +481,22 @@ Re-enable a disabled user.
 ### `DELETE /api/users/:email/sessions`
 
 Force-logout a user by deleting all their auth sessions.
+
+### `POST /api/users/:email/password`
+
+Give a user a temporary password, or reset theirs. Their sessions end; 2FA stays on. It is returned once, works for 7 days (`expires_at`, Unix time), and must be changed at the first sign-in.
+
+```json
+{ "temporary_password": "...", "expires_at": 1767225600 }
+```
+
+### `DELETE /api/users/:email/password`
+
+Stop a user signing in with a password, and remove their 2FA. Their sessions end.
+
+### `DELETE /api/users/:email/2fa`
+
+Turn a user's 2FA off. Their sessions end if it was on.
 
 ## Group-to-Role Mappings (admin only)
 
@@ -891,11 +907,13 @@ Returns an array of audit events with fields: `created_at`, `user_email`, `token
 
 ### `GET /api/auth/status`
 
-No authentication required. Returns whether OIDC is enabled and the site title.
+No authentication required. Returns the ways of signing in and the site title. `password_login`: someone has a password. `setup_needed`: the first admin account can be made.
 
 ```json
 {
   "oidc_enabled": true,
+  "password_login": true,
+  "setup_needed": false,
   "site_title": "mybastion"
 }
 ```
@@ -915,6 +933,38 @@ Returns current user info. Requires authentication.
   "vault_configured": true
 }
 ```
+
+### `POST /api/auth/password`
+
+Sign in with `{"email", "password"}`. The answer's `step` is `done` (the session cookie is set), or what is still needed, with a `ticket` for the next call:
+
+| `step` | Send next |
+|--------|-----------|
+| `code` | `code`: from the authenticator app, or a recovery code |
+| `new_password` | `new_password`: the one used was temporary |
+| `enroll` | `code`, after adding `secret` (or scanning `qr`, an SVG) in an authenticator app: 2FA is required |
+
+`401` is a wrong email or password, `429` a paused account or too many requests.
+
+### `POST /api/auth/password/step`
+
+`{"ticket", "code"}` or `{"ticket", "new_password"}`. Answers as above; `done` after `enroll` carries `recovery_codes`. A wrong answer comes with a new `ticket` to try again with. Without one, start again.
+
+### `POST /api/auth/setup`
+
+The first admin account: `{"email", "name", "password"}`, with an admin API key. `409` once an admin has a password.
+
+### `GET /api/me/account`
+
+The signed-in person: `email`, `name`, `role`, `has_password`, `totp_enabled`, `recovery_left`, `require_2fa`.
+
+### `POST /api/me/password`
+
+`{"current_password", "new_password"}`. Other sessions of the same person end.
+
+### `POST /api/me/2fa/start`, `/confirm`, `/disable`, `/recovery`
+
+`start` takes `{"password"}` and returns `secret`, `uri` and `qr`. `confirm` takes `{"code"}`, turns 2FA on and returns `recovery_codes`. `disable` turns it off and `recovery` replaces the recovery codes; both take `{"password", "code"}`.
 
 ### `GET /auth/login`
 

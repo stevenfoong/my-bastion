@@ -191,6 +191,35 @@ impl ConnectionStore {
         }
     }
 
+    /// A secret of the server's own (a TOTP secret at `totp/<user id>`), at
+    /// `<base_path>/<name>`.
+    pub async fn get_server_secret(&self, name: &str) -> Result<Option<String>, ConnectionError> {
+        let path = format!("{}/{}", self.base_path, name);
+        let doc = self
+            .store
+            .get(&path)
+            .await
+            .map_err(failed("get server secret"))?;
+        Ok(doc.and_then(|d| d.data["value"].as_str().map(str::to_string)))
+    }
+
+    pub async fn put_server_secret(&self, name: &str, value: &str) -> Result<(), ConnectionError> {
+        let path = format!("{}/{}", self.base_path, name);
+        self.store
+            .put(&path, &serde_json::json!({ "value": value }), None)
+            .await
+            .map(|_| ())
+            .map_err(write_failed("put server secret"))
+    }
+
+    pub async fn delete_server_secret(&self, name: &str) -> Result<(), ConnectionError> {
+        let path = format!("{}/{}", self.base_path, name);
+        match self.store.delete(&path).await {
+            Ok(()) | Err(StoreError::NotFound) => Ok(()),
+            Err(e) => Err(failed("delete server secret")(e)),
+        }
+    }
+
     /// Delete a user's credential variables.
     #[allow(dead_code)] // Will be used by admin endpoint
     pub async fn delete_user_credentials(&self, email: &str) -> Result<(), ConnectionError> {

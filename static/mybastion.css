@@ -169,6 +169,7 @@ nav a.active::after {
     font-size: var(--fz-sm);
     color: var(--text);
 }
+nav a.um-item { padding: var(--s-2) var(--s-3); color: var(--text); }
 .um-item:hover { background: var(--input); }
 .um-item.active { color: var(--accent); }
 .um-theme-info { display: flex; flex-direction: column; }

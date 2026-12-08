@@ -89,7 +89,16 @@ An ad-hoc connection may use [credential variables](credential-variables.md), bu
 
 ## Authentication
 
-My Bastion supports two parallel authentication paths. See [Roles and Access Control](roles-and-access-control.md) for the full role system.
+People sign in with a password or single sign-on; scripts use API keys and tokens. See [Roles and Access Control](roles-and-access-control.md) for the full role system.
+
+### Password authentication
+
+- Passwords are hashed with Argon2id (19 MiB, 2 passes, a salt each). At least 12 characters, no composition rules
+- Two-factor sign-in with an authenticator app (TOTP). A code works once. The secrets are kept in the secret store, encrypted, not in the main database; recovery codes are stored hashed
+- After 5 wrong passwords or codes in a row an account pauses for 1 minute, doubling up to 15. Unknown email addresses pause the same way, so the page does not tell who has an account. Someone who knows your email address can keep your account paused: an API key or single sign-on still lets you in, and limiting who can reach the sign-in page (a VPN, a firewall) avoids it
+- Changing a password signs out that person's other browsers; a reset signs them out everywhere
+- The same session cookie as single sign-on, below. It is always `Secure`: signing in needs HTTPS
+- The first admin account needs the install's API key, so a new server cannot be claimed by someone else
 
 ### API key authentication
 
@@ -103,14 +112,14 @@ My Bastion supports two parallel authentication paths. See [Roles and Access Con
 ### OIDC session authentication
 
 - Session tokens are 256-bit random values, stored in SQLite with a TTL
-- Cookie: `mybastion_session` with `HttpOnly`, `Secure` (when TLS enabled), `SameSite=Lax`
+- Cookie: `mybastion_session` with `HttpOnly`, `Secure`, `SameSite=Lax`
 - Configurable TTL (default: 24 hours)
 - PKCE and nonce validation on every login flow
 - Works with any OIDC provider (Authentik, Keycloak, Okta, Azure AD, Google, etc.)
 
 ### User API token authentication
 
-User API tokens provide OIDC users with long-lived API credentials for automation and scripting, without sharing their OIDC session or admin API keys.
+User API tokens provide users with long-lived API credentials for automation and scripting, without sharing their session or admin API keys.
 
 **Token format and storage:**
 
@@ -159,7 +168,7 @@ Audit logs are retained for 90 days and cleaned up hourly. Admins can view the l
 
 ## Rate limiting
 
-The OIDC login and callback routes are always rate limited, at 1 request per second per client IP with a burst of 20.
+The password sign-in, OIDC login and callback routes are always rate limited, at 1 request per second per client IP with a burst of 20.
 
 Setting `rate_limit = true` adds per-IP limits to the rest of the application. It is off by default, since deployments behind a reverse proxy usually limit there:
 
@@ -214,11 +223,13 @@ We weighed four approaches before settling on this one:
 
 My Bastion logs security-relevant events via the `tracing` framework:
 
-- Authentication failures (API key, user token, and OIDC)
+- Authentication failures (API key, user token, password, and OIDC)
 - Session creation, connection, and termination
 - WebSocket connect/disconnect events
 - Admin operations (user management, key rotation)
 - Client IP addresses (resolved via trusted proxies)
+
+Password sign-ins (also failed ones, for accounts that exist) and changes to passwords and 2FA are kept in the policy audit log, on the Admin page.
 
 Additionally, user API token operations are logged to a persistent `token_audit_log` database table (see [User API token authentication](#user-api-token-authentication) above). This provides a queryable audit trail for token creation, revocation, and usage — retained for 90 days.
 

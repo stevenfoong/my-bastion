@@ -3,7 +3,7 @@
 
 Credential variables let connections entries reference shared credentials by name instead of storing passwords directly. Users maintain their own credential values through the **My Credentials** dialog (the **Credentials** link in the top navigation, or the gear menu). When a session launches, My Bastion substitutes the variables from the user's saved values.
 
-This gives a similar experience to LDAP credential passthrough in Apache Guacamole — users log in once and sessions just work — without My Bastion needing to bind to LDAP. Credentials stay encrypted in the [secret store](configuration.md#storage-section) (the built-in SQLite store, or Vault/OpenBao) and never reach the browser. My Credentials belong to a person, so saving them needs single sign-on (OIDC): an API key has none.
+This gives a similar experience to LDAP credential passthrough in Apache Guacamole — users log in once and sessions just work — without My Bastion needing to bind to LDAP. Credentials stay encrypted in the [secret store](configuration.md#storage-section) (the built-in SQLite store, or Vault/OpenBao) and never reach the browser. My Credentials belong to a person, so sign in with your password or single sign-on to save them: an API key has none.
 
 ## How it works
 

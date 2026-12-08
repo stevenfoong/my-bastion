@@ -13,6 +13,28 @@ pub struct TlsConfig {
     pub guacd_cert_path: Option<PathBuf>,
 }
 
+/// `[password_login]`: people signing in with an email and a password. On by
+/// default, and nobody has a password until an admin gives them one.
+#[derive(Debug, Deserialize, Clone)]
+#[serde(deny_unknown_fields)]
+pub struct PasswordLoginConfig {
+    #[serde(default = "default_true")]
+    pub enabled: bool,
+    /// Everyone who signs in with a password must use an authenticator app;
+    /// who has none sets it up at their next sign-in.
+    #[serde(default)]
+    pub require_2fa: bool,
+}
+
+impl Default for PasswordLoginConfig {
+    fn default() -> Self {
+        Self {
+            enabled: true,
+            require_2fa: false,
+        }
+    }
+}
+
 #[derive(Deserialize, Clone)]
 pub struct OidcConfig {
     pub issuer_url: String,
@@ -561,8 +583,11 @@ pub struct Config {
     #[serde(default = "default_session_max_duration_secs")]
     pub session_max_duration_secs: u64,
 
-    /// OIDC auth session TTL in seconds. Default: 86400 (24 hours).
-    /// After this period, users must re-authenticate via OIDC.
+    #[serde(default)]
+    pub password_login: PasswordLoginConfig,
+
+    /// Auth session TTL in seconds. Default: 86400 (24 hours).
+    /// After this period, users must sign in again.
     #[serde(default = "default_auth_session_ttl_secs")]
     pub auth_session_ttl_secs: u64,
 
@@ -1533,6 +1558,7 @@ impl Default for Config {
             db_path: default_db_path(),
             session_pending_timeout_secs: default_session_timeout_secs(),
             session_max_duration_secs: default_session_max_duration_secs(),
+            password_login: PasswordLoginConfig::default(),
             auth_session_ttl_secs: default_auth_session_ttl_secs(),
             xvnc_path: default_xvnc_path(),
             chromium_path: default_chromium_path(),

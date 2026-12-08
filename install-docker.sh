@@ -306,7 +306,7 @@ start() {
         key=$("${DOCKER[@]}" compose logs --no-log-prefix mybastion 2>/dev/null | sed -n 's/^.*API Key: *//p' | tr -d '\r' | tail -n 1)
         if [ -n "$key" ]; then
             echo "  API key: $BOLD$key$OFF"
-            echo "           Sign in with it, and save it now: it is made only once."
+            echo "           Save it now: it is made only once. The page asks for it to create your account."
         else
             echo "  API key: ${DOCKER[*]} compose logs mybastion"
         fi
