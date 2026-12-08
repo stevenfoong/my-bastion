@@ -25,7 +25,7 @@
         <a href="/tokens.html" id="tokens-link" data-min-role="operator">Tokens</a>
         <a href="/admin.html" class="active" id="admin-link" data-min-role="admin">Admin</a>
         <a href="/connections.html#my-credentials" id="my-creds-nav" title="Manage your saved credential variables"><span class="nav-key">&#128273;</span> Credentials</a>
-        <span id="user-menu-wrapper"><a href="#" id="logout-item">Logout</a><span id="user-menu-btn" title="Preferences">&#9881; Settings</span><div id="user-menu"><div class="um-section-label">Theme</div><div id="um-theme-list"></div></div></span>
+        <span id="user-menu-wrapper"><a href="#" id="logout-item">Logout</a><span id="user-menu-btn" title="Preferences">&#9881; Settings</span><div id="user-menu"><a class="um-item" href="/account.html">My account</a><div class="um-divider"></div><div class="um-section-label">Theme</div><div id="um-theme-list"></div></div></span>
     </nav>
 
     <h2>System Status</h2>
@@ -43,7 +43,7 @@
     <h2>Users</h2>
     <table id="users-table">
         <thead><tr>
-            <th>Email</th><th>Name</th><th>Role</th><th>Groups</th><th>Status</th><th>Last Login</th><th></th>
+            <th>Email</th><th>Name</th><th>Role</th><th>Groups</th><th>Password</th><th>Status</th><th>Last Login</th><th></th>
         </tr></thead>
         <tbody id="users-body"></tbody>
     </table>
@@ -56,11 +56,18 @@
             <option value="poweruser">poweruser</option>
             <option value="admin">admin</option>
         </select>
+        <label id="new-user-password-label" style="display:none"><input type="checkbox" id="new-user-password" checked> give a temporary password</label>
         <button class="btn-primary" id="add-user-btn">Add User</button>
+    </div>
+    <div id="password-reveal" class="token-reveal" style="display:none">
+        <strong>Temporary password for <span id="password-for"></span>:</strong>
+        <code id="password-plaintext" style="user-select:all"></code>
+        <button class="btn-small" id="password-dismiss-btn">dismiss</button>
+        <div class="warning">It will not be shown again. Give it to them safely: it works for 7 days, and they choose their own at the first sign-in.</div>
     </div>
 
     <h2>Group-to-Role Mappings</h2>
-    <p style="color:#888;font-size:0.85em;margin:0.3em 0;">OIDC groups are matched to roles on every login. The highest matching role wins.</p>
+    <p style="color:#888;font-size:0.85em;margin:0.3em 0;">Single sign-on (OIDC) groups are matched to roles on every login with it. The highest matching role wins.</p>
     <table id="mappings-table">
         <thead><tr>
             <th>Group</th><th>Role</th><th>Created</th><th></th>
@@ -78,7 +85,7 @@
         <button class="btn-primary" id="add-mapping-btn">Add Mapping</button>
     </div>
     <h2>User API Tokens</h2>
-    <p style="color:#888;font-size:0.85em;margin:0.3em 0;">Tokens issued to OIDC users for API access. Admins can create tokens for operators and revoke any token.</p>
+    <p style="color:#888;font-size:0.85em;margin:0.3em 0;">Tokens issued to users for API access. Admins can create tokens for operators and revoke any token.</p>
     <table id="tokens-table">
         <thead><tr>
             <th>User</th><th>Name</th><th>Max Role</th><th>Expires</th><th>Created</th><th>Last Used</th><th>Status</th><th></th>
@@ -293,7 +300,9 @@
         var _themeDescriptions={dark:'Navy & cyan \u2014 the default',light:'Clean white & blue','high-contrast':'Maximum readability',terminal:'Retro green-on-black',nord:'Arctic, muted blues',corporate:'Slate & steel blue',aurora:'Midnight blue with ambient glow',jaguar:'Racing green & gold'};
         function initTheme(t){if(!t)return;_themePresets=t.presets||{};_adminPreset=t.admin_preset||'aurora';var u=localStorage.getItem('mybastion_theme'),active=u&&_themePresets[u]?u:_adminPreset,colors=(active===_adminPreset)?t.admin_colors:_themePresets[active];if(colors)applyThemeColors(colors);if(t.logo_url){var l=document.getElementById('site-logo');if(l){if(l.src!==t.logo_url&&!l.src.endsWith(t.logo_url))l.src=t.logo_url;l.style.display=''}}var menu=document.getElementById('um-theme-list');if(menu){menu.innerHTML='';Object.keys(_themePresets).forEach(function(name){var item=document.createElement('div');item.className='um-item'+(name===active?' active':'');var sw=document.createElement('span');sw.className='um-swatch';var p=_themePresets[name];sw.style.background='linear-gradient(135deg,'+p.primary+' 50%,'+p.accent+' 50%)';item.appendChild(sw);var info=document.createElement('div');info.className='um-theme-info';var nm=document.createElement('span');nm.className='um-theme-name';nm.textContent=name;info.appendChild(nm);var desc=document.createElement('span');desc.className='um-theme-desc';desc.textContent=_themeDescriptions[name]||'';info.appendChild(desc);item.appendChild(info);item.addEventListener('click',function(){localStorage.setItem('mybastion_theme',name);applyThemeColors(_themePresets[name]);menu.querySelectorAll('.um-item').forEach(function(el){el.classList.remove('active')});item.classList.add('active');document.getElementById('user-menu').style.display='none'});menu.appendChild(item)})}}
         var _ub=document.getElementById('user-menu-btn');if(_ub)_ub.addEventListener('click',function(e){e.stopPropagation();var m=document.getElementById('user-menu');m.style.display=m.style.display==='block'?'none':'block'});document.addEventListener('click',function(){var m=document.getElementById('user-menu');if(m)m.style.display='none'});
-        fetch('/api/auth/status').then(function(r){return r.json()}).then(function(d){
+        var authStatus = fetch('/api/auth/status').then(function(r){return r.json()}).then(function(d){
+            passwordLogin = !!d.password_accounts;
+            document.getElementById('new-user-password-label').style.display = passwordLogin ? '' : 'none';
             if(d.site_title){document.title=d.site_title+' - Admin';document.querySelector('h1').textContent=d.site_title;}
             initTheme(d.theme);
         });
@@ -697,7 +706,7 @@
                     return;
                 }
                 document.getElementById('reports-link').style.display = '';
-                loadUsers();
+                authStatus.finally(loadUsers);
                 loadMappings();
                 loadAllTokens();
                 loadAuditLog();
@@ -751,6 +760,63 @@
 
         // ── Users ──
 
+        var passwordLogin = false;
+
+        function userCall(method, email, what) {
+            return fetch('/api/users/' + encodeURIComponent(email) + '/' + what, {
+                method: method, headers: apiHeaders(), credentials: 'same-origin'
+            }).then(function(res) {
+                return res.json().catch(function() { return {}; }).then(function(d) {
+                    if (!res.ok) { showError(d.error || 'Failed (' + res.status + ')'); throw new Error(); }
+                    return d;
+                });
+            });
+        }
+
+        function givePassword(email) {
+            return userCall('POST', email, 'password').then(function(d) {
+                document.getElementById('password-for').textContent = email;
+                document.getElementById('password-plaintext').textContent = d.temporary_password;
+                document.getElementById('password-reveal').style.display = '';
+                loadUsers();
+            }).catch(function() {});
+        }
+
+        document.getElementById('password-dismiss-btn').addEventListener('click', function() {
+            document.getElementById('password-plaintext').textContent = '';
+            document.getElementById('password-reveal').style.display = 'none';
+        });
+
+        // A small button that asks first, then runs `act`.
+        function askButton(cls, text, question, confirmText, act) {
+            var b = document.createElement('button');
+            b.className = 'btn-small btn-action ' + cls;
+            b.textContent = text;
+            b.addEventListener('click', function() {
+                rgConfirm(question, { danger: true, confirmText: confirmText }).then(function(ok) { if (ok) act(); });
+            });
+            return b;
+        }
+
+        function passwordButtons(u) {
+            if (!passwordLogin) return [];
+            var buttons = [askButton('user-password', u.has_password ? 'reset password' : 'give password',
+                (u.has_password ? 'Replace the password of ' + u.email : 'Let ' + u.email + ' sign in with a password')
+                    + '? You get a temporary one to pass on, and they are signed out everywhere.',
+                u.has_password ? 'Reset' : 'Give', function() { givePassword(u.email); })];
+            if (u.totp_enabled) {
+                buttons.push(askButton('user-2fa', 'reset 2FA',
+                    'Turn off two-factor sign-in for ' + u.email + '? Only do this if you are sure it is them asking.',
+                    'Turn off', function() { userCall('DELETE', u.email, '2fa').then(loadUsers, function() {}); }));
+            }
+            if (u.has_password) {
+                buttons.push(askButton('user-no-password', 'remove password',
+                    'Stop ' + u.email + ' from signing in with a password? They are signed out everywhere. Single sign-on, if you use it, still works.',
+                    'Remove', function() { userCall('DELETE', u.email, 'password').then(loadUsers, function() {}); }));
+            }
+            return buttons;
+        }
+
         function loadUsers() {
             fetch('/api/users', { headers: apiHeaders(), credentials: 'same-origin' })
             .then(function(res) { return res.json(); })
@@ -795,6 +861,8 @@
                     groupsTd.title = groups;
                     tr.appendChild(groupsTd);
 
+                    tr.appendChild(td(u.has_password ? (u.totp_enabled ? 'yes, with 2FA' : 'yes, no 2FA') : 'no'));
+
                     // Status
                     var statusTd = document.createElement('td');
                     statusTd.textContent = u.disabled ? 'disabled' : 'active';
@@ -834,6 +902,11 @@
                     })(u.email));
                     actTd.appendChild(logoutBtn);
                     actTd.appendChild(document.createTextNode(' '));
+
+                    passwordButtons(u).forEach(function(b) {
+                        actTd.appendChild(b);
+                        actTd.appendChild(document.createTextNode(' '));
+                    });
 
                     var delBtn = document.createElement('button');
                     delBtn.className = 'btn-small';
@@ -875,6 +948,7 @@
             .then(function() {
                 document.getElementById('new-user-email').value = '';
                 document.getElementById('new-user-name').value = '';
+                if (passwordLogin && document.getElementById('new-user-password').checked) return givePassword(email);
                 loadUsers();
             })
             .catch(function() {});

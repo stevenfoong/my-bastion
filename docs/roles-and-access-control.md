@@ -16,7 +16,30 @@ Roles are hierarchical: each role includes all permissions of lower roles. For e
 
 ## Authentication paths
 
-My Bastion supports three authentication methods, tried in order: admin API key, user API token, OIDC session cookie.
+People sign in with an email and password or with single sign-on (OIDC), and get a session cookie. Scripts use an admin API key or a user API token. A request is checked for an API key first, then a user API token, then the cookie.
+
+### Password accounts
+
+Anyone in the Users list on the Admin page can be given a password. No identity provider is needed, and both ways of signing in can be used side by side, even by one person.
+
+**The first account.** On a new server the sign-in page asks for the API key made at install time, then your email and a password, and creates an admin account. It works only until an admin has a password, and needs the API key so that nobody else can claim a new server. After that, keep the API key for scripts and emergencies. With single sign-on configured the page does not offer this; give someone a password on the Admin page instead.
+
+**Other people.** On the Admin page, **Add User** with "give a temporary password" ticked, or **give password** next to someone in the list. The temporary password is shown once, works for 7 days, and has to be replaced at the first sign-in. People who sign in with a password have no groups: share folders with them by email (`allowed_users`, see [Folder access control](#folder-access-control)).
+
+**Two-factor sign-in (2FA).** Turn it on under **Settings > My account**, with any authenticator app. You get 8 recovery codes, each good for one sign-in without the phone. `require_2fa = true` under [`[password_login]`](configuration.md#password_login-section) makes everyone with a password set it up at their next sign-in.
+
+**Forgotten password or lost phone.** An admin uses **reset password** or **reset 2FA** on the Admin page. A password reset leaves 2FA on. If no admin can sign in, sign in with an API key, or use the command line:
+
+```bash
+mybastion set-password --email you@example.com   # prints a temporary password
+mybastion reset-2fa --email you@example.com
+```
+
+**Wrong passwords.** After 5 wrong attempts in a row the account pauses for a minute, then longer after each further one, up to 15 minutes. People already signed in are not affected, and an admin's password reset ends the pause.
+
+**Single sign-on and passwords.** Removing someone at your identity provider does not stop their My Bastion password from working. Disable them on the Admin page as well, or do not give people who use single sign-on a password.
+
+Sign-ins and every change to a password or 2FA are in the policy audit log on the Admin page. An admin can reset anyone's password, and could sign in as them that way; the log shows it.
 
 ### API key admins
 
@@ -40,7 +63,7 @@ mybastion add-admin --name docker-admin --if-none
 
 ### User API tokens
 
-User API tokens authenticate as the OIDC user who owns the token, with an effective role capped by the token's `max_role`. Tokens use the same `Authorization: Bearer <token>` header as admin API keys — My Bastion tries admin keys first, then user tokens. See [User API tokens](#user-api-tokens) below for details.
+User API tokens authenticate as the user who owns the token, with an effective role capped by the token's `max_role`. Tokens use the same `Authorization: Bearer <token>` header as admin API keys — My Bastion tries admin keys first, then user tokens. See [User API tokens](#user-api-tokens) below for details.
 
 ### OIDC users
 
@@ -125,6 +148,8 @@ Their role, group mappings, tokens and credentials are kept. This is CLI-only on
 | `POST /api/users/:email/disable` | admin |
 | `POST /api/users/:email/enable` | admin |
 | `DELETE /api/users/:email/sessions` | admin |
+| `POST`, `DELETE /api/users/:email/password` | admin |
+| `DELETE /api/users/:email/2fa` | admin |
 
 ### Group-to-role mappings
 
@@ -159,7 +184,8 @@ Operators can view their tokens (created by an admin on their behalf) but cannot
 | Endpoint | Auth required | Notes |
 |----------|--------------|-------|
 | `GET /api/health` | None | Always returns 200 |
-| `GET /api/auth/status` | None | Returns OIDC enabled status |
+| `GET /api/auth/status` | None | Which ways of signing in there are |
+| `POST /api/auth/password`, `/api/auth/password/step` | None | Signing in with a password |
 | `GET /api/me` | Any authenticated | Returns current user info |
 
 ## Folder access control
@@ -281,7 +307,7 @@ This means:
 ## User management CLI
 
 ```bash
-# List all OIDC users
+# List all users
 mybastion list-users
 
 # Add a user ahead of their first login (needed with auto_create_users = false)
@@ -291,6 +317,10 @@ mybastion add-user --email user@example.com --role operator --name "A User"
 # migration or a recreated provider account (see "Moving to a different
 # identity provider" above)
 mybastion reset-oidc-subject --email user@example.com
+
+# Give a user a temporary password, or turn off their 2FA
+mybastion set-password --email user@example.com
+mybastion reset-2fa --email user@example.com
 
 # Set a user's role
 mybastion set-role --email user@example.com --role poweruser

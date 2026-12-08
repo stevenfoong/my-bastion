@@ -26,7 +26,7 @@ See `mybastion.example.toml` for a fully commented reference.
 |-----|---------|-------------|
 | `session_pending_timeout_secs` | `60` | Seconds before pending sessions expire |
 | `session_max_duration_secs` | `28800` (8h) | Maximum active session duration |
-| `auth_session_ttl_secs` | `86400` (24h) | OIDC auth session cookie TTL |
+| `auth_session_ttl_secs` | `86400` (24h) | How long a sign-in lasts (password or OIDC) |
 
 ## Browser session settings
 
@@ -100,9 +100,18 @@ cert_path = "/etc/mybastion/tls/cert.pem"
 key_path = "/etc/mybastion/tls/key.pem"
 ```
 
+## `[password_login]` section
+
+Signing in with an email and a password. On by default, without this section; nobody has a password until an admin gives them one. See [Password accounts](roles-and-access-control.md#password-accounts).
+
+| Key | Default | Description |
+|-----|---------|-------------|
+| `enabled` | `true` | `false` turns password sign-in off, for example when everyone uses single sign-on |
+| `require_2fa` | `false` | Everyone who signs in with a password must use an authenticator app. Whoever has none sets it up at their next sign-in |
+
 ## `[oidc]` section
 
-Enables OpenID Connect authentication. When configured, the web UI shows a login button. API key auth continues to work alongside OIDC.
+Enables OpenID Connect authentication. When configured, the web UI shows a login button. Passwords and API keys continue to work alongside OIDC.
 
 | Key | Default | Description |
 |-----|---------|-------------|

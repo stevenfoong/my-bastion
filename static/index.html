@@ -47,25 +47,34 @@
             margin-right: var(--s-1);
         }
         .api-key-toggle .chevron.open { transform: rotate(90deg); }
-        #login-form {
+        .login-card {
             background: var(--surface);
             border: 1px solid var(--border);
             padding: var(--s-4);
             border-radius: var(--radius);
             margin-top: var(--s-2);
         }
-        #login-form input {
+        .login-card[hidden] { display: none; }
+        .login-card label { display: block; margin-top: var(--s-3); }
+        .login-card input {
             display: block;
             width: 100%;
             box-sizing: border-box;
             margin-top: var(--s-1);
         }
-        #login-form button {
+        .login-card button {
             margin-top: var(--s-4);
             width: 100%;
             height: var(--ctl-lg);
             font-size: var(--fz-md);
         }
+        .login-card p { font-size: var(--fz-sm); color: var(--text-muted); margin: var(--s-2) 0 0; }
+        .form-error { color: var(--primary); margin-top: var(--s-2); font-size: var(--fz-sm); }
+        .form-error:empty { display: none; }
+        .qr { width: 220px; margin: var(--s-3) auto 0; background: #fff; }
+        .qr svg { display: block; width: 100%; height: auto; }
+        .secret-text { display: block; margin-top: var(--s-2); word-break: break-all; user-select: all; background: var(--input); }
+        #recovery-codes { margin: var(--s-3) 0 0; user-select: all; white-space: pre; font-size: var(--fz-md); }
     </style>
     <script>(function(){var c=localStorage.getItem('mybastion_theme_colors');if(c){try{var o=JSON.parse(c),r=document.documentElement.style;for(var k in o)r.setProperty('--'+k.replace(/_/g,'-'),o[k]);if(o.bg_pattern&&o.bg_pattern!=='none'){var s=document.createElement('style');s.id='bg-pattern-style';s.textContent='body{background-image:'+o.bg_pattern+';background-attachment:fixed}';document.head.appendChild(s)}}catch(e){}}})();</script>
 </head>
@@ -81,11 +90,88 @@
             <div id="sso-error" role="alert"></div>
         </div>
 
+        <form id="password-form" class="login-card" hidden>
+            <strong>Sign in</strong>
+            <label>Email
+                <input type="email" id="pw-email" autocomplete="username" required>
+            </label>
+            <label>Password
+                <input type="password" id="pw-password" autocomplete="current-password" required>
+            </label>
+            <button type="submit">Sign in</button>
+            <div class="form-error" role="alert"></div>
+        </form>
+
+        <form id="code-form" class="login-card" hidden>
+            <strong>Two-factor sign-in</strong>
+            <label>Code from your authenticator app
+                <input type="text" id="code-input" autocomplete="one-time-code" autocapitalize="off" spellcheck="false" required>
+            </label>
+            <p>Lost your phone? Type one of your recovery codes instead.</p>
+            <button type="submit">Continue</button>
+            <div class="form-error" role="alert"></div>
+        </form>
+
+        <form id="new-password-form" class="login-card" hidden>
+            <strong>Choose your password</strong>
+            <p>The one you used is temporary. Use at least 12 characters.</p>
+            <label>New password
+                <input type="password" id="new-password" autocomplete="new-password" minlength="12" required>
+            </label>
+            <label>New password again
+                <input type="password" id="new-password-again" autocomplete="new-password" required>
+            </label>
+            <button type="submit">Continue</button>
+            <div class="form-error" role="alert"></div>
+        </form>
+
+        <form id="enroll-form" class="login-card" hidden>
+            <strong>Set up two-factor sign-in</strong>
+            <p>It is required here. Scan this with an authenticator app, then type the code it shows.</p>
+            <div class="qr" id="enroll-qr"></div>
+            <p>Can't scan it? Type this key into the app: <code class="secret-text" id="enroll-secret"></code></p>
+            <label>Code
+                <input type="text" id="enroll-code" inputmode="numeric" autocomplete="one-time-code" required>
+            </label>
+            <button type="submit">Continue</button>
+            <div class="form-error" role="alert"></div>
+        </form>
+
+        <form id="recovery-form" class="login-card" hidden>
+            <strong>Your recovery codes</strong>
+            <p>Each works once if you lose your phone. Keep them somewhere safe: they are not shown again.</p>
+            <pre id="recovery-codes"></pre>
+            <button type="submit">I have saved them</button>
+            <div class="form-error" role="alert"></div>
+        </form>
+
+        <form id="setup-form" class="login-card" hidden>
+            <strong>Create your admin account</strong>
+            <p>You do this once. The API key was shown when My Bastion was installed; afterwards you sign in with your email and password.</p>
+            <label>API key
+                <input type="password" id="setup-key" autocomplete="off" required>
+            </label>
+            <label>Email
+                <input type="email" id="setup-email" autocomplete="username" required>
+            </label>
+            <label>Name
+                <input type="text" id="setup-name" autocomplete="name">
+            </label>
+            <label>Password (at least 12 characters)
+                <input type="password" id="setup-password" autocomplete="new-password" minlength="12" required>
+            </label>
+            <label>Password again
+                <input type="password" id="setup-password-again" autocomplete="new-password" required>
+            </label>
+            <button type="submit">Create account</button>
+            <div class="form-error" role="alert"></div>
+        </form>
+
         <div class="api-key-toggle" id="api-key-toggle">
             <span class="chevron" id="api-key-chevron">&#9654;</span> Sign in with API key
         </div>
 
-        <form id="login-form">
+        <form id="login-form" class="login-card">
             <strong>Login</strong>
             <label>API Key
                 <input type="password" id="api-key" placeholder="Bearer API key" required>
@@ -116,6 +202,18 @@
             history.replaceState(null, '', '/');
         }
 
+        // Where to go after signing in: a path on this server, nothing else.
+        var next = (function() {
+            var n = new URLSearchParams(window.location.search).get('next');
+            if (!n || n[0] !== '/') return null;
+            try {
+                var u = new URL(n, window.location.origin);
+                var path = u.pathname + u.search + u.hash;
+                // "/.//host" parses to the path "//host", which would leave the site.
+                return u.origin === window.location.origin && path[1] !== '/' ? path : null;
+            } catch (e) { return null; }
+        })();
+
         // If already logged in via API key, redirect
         if (sessionStorage.getItem('mybastion_api_key')) {
             window.location.href = '/connections.html';
@@ -124,7 +222,7 @@
         // Check if already authenticated via cookie
         fetch('/api/me', { credentials: 'same-origin' })
         .then(function(res) {
-            if (res.ok) window.location.href = '/connections.html';
+            if (res.ok) window.location.href = next || '/connections.html';
         });
 
         function applyThemeColors(colors){var r=document.documentElement.style;for(var k in colors)r.setProperty('--'+k.replace(/_/g,'-'),colors[k]);var s=document.getElementById('bg-pattern-style');if(!s){s=document.createElement('style');s.id='bg-pattern-style';document.head.appendChild(s)}s.textContent=colors.bg_pattern&&colors.bg_pattern!=='none'?'body{background-image:'+colors.bg_pattern+';background-attachment:fixed}':'';localStorage.setItem('mybastion_theme_colors',JSON.stringify(colors))}
@@ -170,10 +268,14 @@
         .then(function(data) {
             if (data.oidc_enabled) {
                 document.getElementById('sso-section').style.display = 'block';
-                apiKeyToggle.style.display = 'block';
-                // Hide API key form by default when SSO is available
-                loginForm.style.display = 'none';
                 applySsoAvailability(!!data.oidc_available);
+            }
+            if (data.password_login) show('password-form');
+            else if (data.setup_needed) show('setup-form');
+            if (data.oidc_enabled || data.password_login || data.setup_needed) {
+                // The API key is for scripts and emergencies: behind a toggle
+                apiKeyToggle.style.display = 'block';
+                loginForm.style.display = 'none';
             }
             if (data.site_title) {
                 document.title = data.site_title;
@@ -184,7 +286,126 @@
 
         ssoBtn.addEventListener('click', function() {
             if (ssoBtn.disabled) return;
-            window.location.href = '/auth/login';
+            window.location.href = '/auth/login' + (next ? '?next=' + encodeURIComponent(next) : '');
+        });
+
+        // ── Password sign-in: one card at a time ──
+
+        var cards = ['password-form', 'code-form', 'new-password-form', 'enroll-form', 'recovery-form', 'setup-form'];
+        var ticket = null;
+        var afterwards = null;
+
+        function byId(id) { return document.getElementById(id); }
+
+        function show(id) {
+            cards.forEach(function(c) { byId(c).hidden = c !== id; });
+            byId(id).querySelector('input, button').focus();
+        }
+
+        function post(path, body, key) {
+            var headers = { 'Content-Type': 'application/json' };
+            if (key) headers['Authorization'] = 'Bearer ' + key;
+            return fetch(path, {
+                method: 'POST', headers: headers, credentials: 'same-origin', body: JSON.stringify(body)
+            }).then(function(res) {
+                return res.json().catch(function() { return {}; }).then(function(data) {
+                    if (res.ok) return data;
+                    // A wrong answer comes with a ticket to try again with;
+                    // without one this sign-in is over.
+                    ticket = data.ticket || null;
+                    throw new Error(data.error || (res.status === 429
+                        ? 'Too many attempts: wait a moment.' : 'Something went wrong (' + res.status + ').'));
+                });
+            });
+        }
+
+        function finish() {
+            return fetch('/api/me', { credentials: 'same-origin' }).then(function(res) {
+                // A browser drops the session cookie on plain http://
+                if (!res.ok) throw new Error('Your browser did not keep the sign-in. Open this page with https:// and try again.');
+                window.location.href = afterwards || next || '/connections.html';
+            });
+        }
+
+        function follow(data) {
+            ticket = data.ticket || null;
+            if (data.step === 'code') return show('code-form');
+            if (data.step === 'new_password') return show('new-password-form');
+            if (data.step === 'enroll') {
+                byId('enroll-qr').innerHTML = data.qr;
+                byId('enroll-secret').textContent = data.secret;
+                return show('enroll-form');
+            }
+            // Signed in as a person: an API key kept from before would win.
+            sessionStorage.removeItem('mybastion_api_key');
+            if (data.recovery_codes) {
+                byId('recovery-codes').textContent = data.recovery_codes.join('\n');
+                return show('recovery-form');
+            }
+            return finish();
+        }
+
+        function setError(form, text) { byId(form).querySelector('.form-error').textContent = text; }
+
+        function onSubmit(id, send) {
+            var button = byId(id).querySelector('button');
+            byId(id).addEventListener('submit', function(e) {
+                e.preventDefault();
+                setError(id, '');
+                button.disabled = true;
+                Promise.resolve().then(send)
+                .catch(function(err) { setError(id, err.message); })
+                .finally(function() { button.disabled = false; });
+            });
+        }
+
+        function twice(first, second) {
+            if (byId(first).value !== byId(second).value) throw new Error('The two passwords are not the same.');
+            return byId(first).value;
+        }
+
+        function signIn(email, password) {
+            return post('/api/auth/password', { email: email, password: password }).then(follow);
+        }
+
+        function step(body) {
+            body.ticket = ticket;
+            return post('/api/auth/password/step', body).then(follow, function(err) {
+                if (ticket) throw err;
+                show('password-form');
+                setError('password-form', err.message);
+            });
+        }
+
+        onSubmit('password-form', function() {
+            var password = byId('pw-password').value;
+            byId('pw-password').value = '';
+            return signIn(byId('pw-email').value, password);
+        });
+        onSubmit('code-form', function() {
+            var code = byId('code-input').value;
+            byId('code-input').value = '';
+            return step({ code: code });
+        });
+        onSubmit('new-password-form', function() {
+            return step({ new_password: twice('new-password', 'new-password-again') });
+        });
+        onSubmit('enroll-form', function() { return step({ code: byId('enroll-code').value }); });
+        onSubmit('recovery-form', finish);
+        onSubmit('setup-form', function() {
+            var email = byId('setup-email').value;
+            var password = twice('setup-password', 'setup-password-again');
+            var body = { email: email, name: byId('setup-name').value, password: password };
+            return post('/api/auth/setup', body, byId('setup-key').value.trim()).then(function() {
+                byId('setup-key').value = '';
+                // Then straight on to turning two-factor sign-in on
+                afterwards = '/account.html?welcome=1';
+                return signIn(email, password).catch(function(err) {
+                    byId('pw-email').value = email;
+                    show('password-form');
+                    setError('password-form', err.message);
+                });
+            });
         });
 
         // Toggle API key form

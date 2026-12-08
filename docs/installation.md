@@ -28,7 +28,7 @@ The package installs to `/opt/mybastion` and creates systemd services for both g
 /opt/mybastion/bin/mybastion --config /etc/mybastion/mybastion.toml add-admin --name admin
 ```
 
-Save the printed API key — it is only shown once.
+Save the printed API key — it is only shown once. The sign-in page asks for it to create your admin account.
 
 2. **Configure** — edit `/etc/mybastion/mybastion.toml` as needed (see [Configuration](configuration.md)).
 
@@ -188,7 +188,9 @@ docker compose up -d
 docker compose logs mybastion     # the first admin API key (shown once)
 ```
 
-Open `https://<host>:8089` and sign in with that key under "API key".
+Open `https://<host>:8089` and create your admin account there with that key.
+From then on you sign in with your email and password; see
+[Password accounts](roles-and-access-control.md#password-accounts).
 
 - **The image.** Compose pulls `ghcr.io/stevenfoong/mybastion:latest`, or
   the version in `MYBASTION_VERSION` (for example `2.0.2`); releases publish

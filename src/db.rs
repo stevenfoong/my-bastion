@@ -299,6 +299,7 @@ pub fn init_db(path: &Path) -> rusqlite::Result<Db> {
     crate::mcp::agents::migrate(&conn)?;
     crate::oauth::store::migrate(&conn)?;
     crate::dbgate::migrate(&conn)?;
+    crate::accounts::store::migrate(&conn)?;
 
     Ok(Arc::new(Mutex::new(conn)))
 }
@@ -605,7 +606,7 @@ fn find_user_for_email(conn: &Connection, email: &str) -> rusqlite::Result<Email
     })
 }
 
-fn user_by_id(conn: &Connection, id: i64) -> rusqlite::Result<User> {
+pub fn user_by_id(conn: &Connection, id: i64) -> rusqlite::Result<User> {
     conn.query_row(
         "SELECT id, email, name, oidc_subject, role, disabled, created_at, last_login_at, oidc_groups
          FROM users WHERE id = ?1",
@@ -623,6 +624,58 @@ fn user_by_id(conn: &Connection, id: i64) -> rusqlite::Result<User> {
                 oidc_groups: row.get(8)?,
             })
         },
+    )
+}
+
+/// The user an email names when signing in, ignoring case (`None` when
+/// several match). Takes a held connection.
+pub fn login_user(conn: &Connection, email: &str) -> rusqlite::Result<Option<User>> {
+    match find_user_for_email(conn, email)? {
+        EmailMatch::One(id, _) => user_by_id(conn, id).map(Some),
+        _ => Ok(None),
+    }
+}
+
+/// Add a user with a held connection; returns their id.
+pub fn insert_user(
+    conn: &Connection,
+    email: &str,
+    name: &str,
+    role: &str,
+) -> rusqlite::Result<i64> {
+    conn.execute(
+        "INSERT INTO users (email, name, role) VALUES (?1, ?2, ?3)",
+        params![email, name, role],
+    )?;
+    Ok(conn.last_insert_rowid())
+}
+
+/// Make a user an admin who can sign in (the first account's setup).
+pub fn make_enabled_admin(conn: &Connection, id: i64) -> rusqlite::Result<()> {
+    conn.execute(
+        "UPDATE users SET role = 'admin', disabled = 0 WHERE id = ?1",
+        params![id],
+    )?;
+    Ok(())
+}
+
+pub fn touch_last_login(db: &Db, id: i64) -> rusqlite::Result<()> {
+    db.lock().unwrap().execute(
+        "UPDATE users SET last_login_at = datetime('now') WHERE id = ?1",
+        params![id],
+    )?;
+    Ok(())
+}
+
+/// End a user's sessions, except the one with token `keep`.
+pub fn end_other_sessions(
+    conn: &Connection,
+    user_id: i64,
+    keep: Option<&str>,
+) -> rusqlite::Result<usize> {
+    conn.execute(
+        "DELETE FROM auth_sessions WHERE user_id = ?1 AND token_hash IS NOT ?2",
+        params![user_id, keep.map(hash_key)],
     )
 }
 
@@ -718,11 +771,8 @@ pub fn create_user(db: &Db, email: &str, name: &str, role: &str) -> Result<User,
     if taken > 0 {
         return Err(CreateUserError::Exists);
     }
-    conn.execute(
-        "INSERT INTO users (email, name, role) VALUES (?1, ?2, ?3)",
-        params![email, name, role],
-    )?;
-    Ok(user_by_id(&conn, conn.last_insert_rowid())?)
+    let id = insert_user(&conn, email, name, role)?;
+    Ok(user_by_id(&conn, id)?)
 }
 
 /// Forget the OIDC subject a user is bound to, so their next login binds to
@@ -944,6 +994,10 @@ pub fn delete_user(db: &Db, email: &str) -> rusqlite::Result<bool> {
     // Delete user API tokens
     conn.execute(
         "DELETE FROM user_api_tokens WHERE user_id IN (SELECT id FROM users WHERE email = ?1)",
+        params![email],
+    )?;
+    conn.execute(
+        "DELETE FROM user_passwords WHERE user_id IN (SELECT id FROM users WHERE email = ?1)",
         params![email],
     )?;
     let changed = conn.execute("DELETE FROM users WHERE email = ?1", params![email])?;

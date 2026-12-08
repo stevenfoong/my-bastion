@@ -68,7 +68,7 @@ See [installation.md](installation.md) for all install options.
 /opt/mybastion/bin/mybastion --config /etc/mybastion/mybastion.toml add-admin --name admin
 ```
 
-Save the printed key (`mbt_...`) — it is shown only once. Use it for initial setup, then **delete it once OIDC is configured** (see Step 5).
+Save the printed key (`mbt_...`) — it is shown only once. The sign-in page asks for it once, to create your admin account. **Delete it once you have an admin account** (see Step 5), or keep it somewhere safe for emergencies.
 
 ### Edit mybastion.toml
 
@@ -219,7 +219,7 @@ Add to `mybastion.toml`:
 
 ```toml
 # Top-level key, so it must appear before the first [section] header
-auth_session_ttl_secs = 28800    # OIDC auth session cookie TTL (default 86400, 24h)
+auth_session_ttl_secs = 28800    # how long a sign-in lasts (default 86400, 24h)
 
 [oidc]
 issuer_url = "https://your-idp.example.com"
@@ -251,7 +251,7 @@ See [integrations.md](integrations.md) for provider-specific guides (Authentik, 
 
 ### Delete the bootstrap API key
 
-Once OIDC is working and you have an admin user, remove the initial API key:
+Once you can sign in as an admin, with single sign-on or with a password and 2FA, remove the initial API key:
 
 ```bash
 # List admin keys
@@ -261,7 +261,7 @@ Once OIDC is working and you have an admin user, remove the initial API key:
 /opt/mybastion/bin/mybastion --config /etc/mybastion/mybastion.toml delete-admin --name admin
 ```
 
-API keys are powerful (full admin, no MFA). For day-to-day use, OIDC with group-based roles is more secure. If you need programmatic API access, create scoped [user API tokens](roles-and-access-control.md) instead.
+API keys are powerful (full admin, no MFA). For day-to-day use, OIDC with group-based roles or a password with 2FA is more secure. If you need programmatic API access, create scoped [user API tokens](roles-and-access-control.md) instead.
 
 ## Step 6: Connection Storage (optional: Vault)
 
@@ -356,7 +356,8 @@ If you use Vault, connections are there instead: back up Vault separately.
 - [ ] My Bastion listens on loopback only (`listen_addr = "127.0.0.1:8089"`)
 - [ ] Network allowlists configured (prevent SSRF to unintended targets)
 - [ ] OIDC configured with group-based role mappings
-- [ ] Bootstrap API key deleted after OIDC setup
+- [ ] Bootstrap API key deleted once an admin can sign in
+- [ ] `require_2fa = true` under `[password_login]` if people sign in with passwords, `enabled = false` if nobody does
 - [ ] Drive encryption enabled if file transfer is used in regulated environments
 - [ ] Session recording enabled for audit compliance
 - [ ] `/etc/mybastion/env` has `chmod 600` permissions

@@ -93,6 +93,7 @@ guacd (C, from guacamole-server)
 
 ### Security & authentication
 
+- **Password accounts**: with two-factor sign-in (any authenticator app); no identity provider needed
 - **OIDC single sign-on**: Authentik, Google, Okta, Keycloak, or any OpenID Connect provider
 - **4-tier role system**: admin, poweruser, operator, viewer with OIDC group mapping
 - **API key auth**: SHA-256 hashed keys with IP allowlists and expiry
@@ -136,7 +137,7 @@ guacd (C, from guacamole-server)
 |-----------|--------|-------|
 | guacd | Bundled | Built from `apache/guacamole-server`, ships in the .deb and Docker image. No separate install. |
 | Vault or OpenBao | Optional | Connections and credentials live in the built-in SQLite store by default (`[storage]`). Use Vault/OpenBao instead with `[storage] backend = "vault"`; [`contrib/vault-quickstart.sh`](contrib/vault-quickstart.sh) sets one up. |
-| OIDC provider | Optional | For SSO. API-key auth works on its own. Authentik/Google/Okta/Keycloak/JumpCloud all tested. |
+| OIDC provider | Optional | For SSO. Password accounts work on their own. Authentik/Google/Okta/Keycloak/JumpCloud all tested. |
 | Docker | Optional | Only needed for VDI desktop containers. |
 
 ### Supported browsers
@@ -180,7 +181,7 @@ docker compose up -d
 docker compose logs mybastion   # the first admin API key, shown once
 ```
 
-Open `https://<host>:8089` and sign in with that key. Sessions may reach the private networks (10/8, 172.16/12, 192.168/16) out of the box. To change that or anything else, see [Changing the configuration](#changing-the-configuration) below. Web browser sessions also need a seccomp profile, which the image carries for you to copy out; see [Web sessions: Running under Docker](docs/web-sessions.md#running-under-docker).
+Open `https://<host>:8089` and create your admin account there with that key; from then on you sign in with your email and password. Sessions may reach the private networks (10/8, 172.16/12, 192.168/16) out of the box. To change that or anything else, see [Changing the configuration](#changing-the-configuration) below. Web browser sessions also need a seccomp profile, which the image carries for you to copy out; see [Web sessions: Running under Docker](docs/web-sessions.md#running-under-docker).
 
 To update: `docker compose pull && docker compose up -d`. To pin a version, add `MYBASTION_VERSION=2.0.2` to `.env`. Every `.env` setting is optional: [`.env.example`](.env.example) lists them, and [Settings in .env](docs/installation.md#settings-in-env) explains them. To build the image yourself, run `docker compose build` in a clone of the repository. Settings, volumes, backups and importing from Guacamole: [Installation: Docker](docs/installation.md#option-c-docker).
 

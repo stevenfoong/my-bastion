@@ -1,4 +1,5 @@
 // Changed for My Bastion (2026). Derived from sol1/rustguac, Apache-2.0; see NOTICE.
+mod accounts;
 mod api;
 mod auth;
 mod browser;
@@ -27,8 +28,8 @@ mod vdi;
 mod websocket;
 
 use crate::api::{
-    AppState, Connections, ConnectionsState, DriveConfigured, OidcEnabled, OidcHandle, SiteTitle,
-    StoreCell, StoreConfigured, ThemeData,
+    AppState, Connections, ConnectionsState, DriveConfigured, OidcEnabled, OidcHandle,
+    PasswordLoginEnabled, SiteTitle, StoreCell, StoreConfigured, ThemeData,
 };
 use crate::config::Config;
 use crate::db::Db;
@@ -153,7 +154,7 @@ enum Command {
         extra_sans: Vec<String>,
     },
 
-    /// List all OIDC users
+    /// List all users
     ListUsers,
 
     /// Add an OIDC user ahead of their first login (required to let anyone
@@ -174,6 +175,22 @@ enum Command {
     /// OIDC login binds to whichever account it comes from. For moving to a
     /// different identity provider, where every user's subject changes.
     ResetOidcSubject {
+        /// User email
+        #[arg(long)]
+        email: String,
+    },
+
+    /// Give a user a temporary password (shown once; they choose their own
+    /// when signing in). Their sessions end.
+    SetPassword {
+        /// User email
+        #[arg(long)]
+        email: String,
+    },
+
+    /// Turn off two-factor sign-in for a user who lost their authenticator
+    #[command(name = "reset-2fa")]
+    Reset2fa {
         /// User email
         #[arg(long)]
         email: String,
@@ -332,6 +349,8 @@ async fn main() {
             cmd_add_user(&database, &email, &role, &name)
         }
         Some(Command::ResetOidcSubject { email }) => cmd_reset_oidc_subject(&database, &email),
+        Some(Command::SetPassword { email }) => cmd_set_password(&database, &email),
+        Some(Command::Reset2fa { email }) => cmd_reset_2fa(&database, &email),
         Some(Command::SetRole { email, role }) => cmd_set_role(&database, &email, &role),
         Some(Command::DisableUser { email }) => cmd_disable_user(&database, &email),
         Some(Command::DeleteUser { email }) => cmd_delete_user(&database, &email),
@@ -588,7 +607,7 @@ fn cmd_list_users(database: &Db) {
     match db::list_users(database) {
         Ok(users) => {
             if users.is_empty() {
-                println!("No OIDC users.");
+                println!("No users.");
                 return;
             }
             println!(
@@ -655,6 +674,65 @@ fn cmd_reset_oidc_subject(database: &Db, email: &str) {
             eprintln!("No single user with email '{}'.", email.trim());
             std::process::exit(1);
         }
+        Err(e) => {
+            eprintln!("Error: {}", e);
+            std::process::exit(1);
+        }
+    }
+}
+
+/// The user an email names, or exit.
+fn cli_user(database: &Db, email: &str) -> db::User {
+    let found = db::login_user(&database.lock().unwrap(), email.trim());
+    match found {
+        Ok(Some(user)) => user,
+        Ok(None) => {
+            eprintln!("No single user with email '{}'.", email.trim());
+            std::process::exit(1);
+        }
+        Err(e) => {
+            eprintln!("Error: {}", e);
+            std::process::exit(1);
+        }
+    }
+}
+
+fn cmd_set_password(database: &Db, email: &str) {
+    let user = cli_user(database, email);
+    let password = accounts::temporary_password();
+    let hash = accounts::hash_password(&password);
+    let until = policy::store::now_secs() + accounts::store::TEMPORARY_SECS;
+    let done = {
+        let conn = database.lock().unwrap();
+        accounts::store::set_password(&conn, user.id, &hash, Some(until))
+            .and_then(|_| db::end_other_sessions(&conn, user.id, None))
+    };
+    if let Err(e) = done {
+        eprintln!("Error: {}", e);
+        std::process::exit(1);
+    }
+    println!("Temporary password for '{}': {}", user.email, password);
+    println!("It works for 7 days, and must be changed at the first sign-in.");
+    audit_cli(database, "set_password", &user.email, None);
+}
+
+fn cmd_reset_2fa(database: &Db, email: &str) {
+    let user = cli_user(database, email);
+    let done = {
+        let conn = database.lock().unwrap();
+        accounts::store::disable_totp(&conn, user.id).and_then(|was_on| {
+            if was_on {
+                db::end_other_sessions(&conn, user.id, None)?;
+            }
+            Ok(was_on)
+        })
+    };
+    match done {
+        Ok(true) => {
+            println!("Two-factor sign-in is off for '{}'.", user.email);
+            audit_cli(database, "reset_2fa", &user.email, None);
+        }
+        Ok(false) => println!("Two-factor sign-in was not on for '{}'.", user.email),
         Err(e) => {
             eprintln!("Error: {}", e);
             std::process::exit(1);
@@ -971,7 +1049,7 @@ async fn run_server(config: Config, database: Db) {
             }
             Err(e) => {
                 tracing::error!("Failed to initialize OIDC: {}", e);
-                tracing::warn!("Continuing without OIDC — only API key auth will work");
+                tracing::warn!("Continuing without OIDC — single sign-on is off");
                 None
             }
         }
@@ -1050,6 +1128,14 @@ async fn run_server(config: Config, database: Db) {
     let vault_client: ConnectionsState = Arc::new(Connections { cell: default_cell });
 
     let oidc_enabled = OidcEnabled(oidc_state.is_some());
+    let password_login = PasswordLoginEnabled(config.password_login.enabled);
+    let accounts_state = accounts::routes::Accounts::new(
+        config.password_login.clone(),
+        database.clone(),
+        vault_client.clone(),
+        config.site_title.clone(),
+        config.auth_session_ttl_secs,
+    );
     let vault_configured = StoreConfigured(config.secrets_configured());
     let ab_changes = api::AddressBookChanges::default();
     let drive_configured = DriveConfigured {
@@ -1111,6 +1197,7 @@ async fn run_server(config: Config, database: Db) {
             "reports.html",
             "admin.html",
             "tokens.html",
+            "account.html",
             "approvals.html",
             "docs.html",
         ] {
@@ -1406,6 +1493,27 @@ async fn run_server(config: Config, database: Db) {
         session_create_route = session_create_route.layer(GovernorLayer::new(conf));
     }
 
+    // Password accounts, for people already signed in
+    let account_routes = if password_login.0 {
+        use accounts::routes as acc;
+        Router::new()
+            .route("/api/auth/setup", post(acc::setup))
+            .route("/api/me/account", get(acc::my_account))
+            .route("/api/me/password", post(acc::change_password))
+            .route("/api/me/2fa/start", post(acc::totp_start))
+            .route("/api/me/2fa/confirm", post(acc::totp_confirm))
+            .route("/api/me/2fa/disable", post(acc::totp_disable))
+            .route("/api/me/2fa/recovery", post(acc::new_recovery))
+            .route(
+                "/api/users/{email}/password",
+                post(acc::admin_set_password).delete(acc::admin_remove_password),
+            )
+            .route("/api/users/{email}/2fa", delete(acc::admin_reset_totp))
+            .layer(Extension(accounts_state.clone()))
+    } else {
+        Router::new()
+    };
+
     // API routes that require authentication
     let mut api_routes = Router::new()
         .route("/api/sessions", get(api::list_sessions))
@@ -1464,6 +1572,7 @@ async fn run_server(config: Config, database: Db) {
             delete(api::delete_group_mapping),
         )
         .route("/api/me", get(api::me))
+        .merge(account_routes)
         // User API token self-service
         .route("/api/me/tokens", get(api::list_my_tokens))
         .route("/api/me/tokens", post(api::create_my_token))
@@ -1677,6 +1786,7 @@ async fn run_server(config: Config, database: Db) {
         .layer(middleware::from_fn(auth::optional_auth))
         .layer(Extension(vault_client.clone()))
         .layer(Extension(oidc_enabled.clone()))
+        .layer(Extension(password_login.clone()))
         .layer(Extension(database.clone()));
 
     // MCP for AI agents: its own authentication (agent keys, and OAuth
@@ -1787,6 +1897,7 @@ async fn run_server(config: Config, database: Db) {
         .route("/reports.html", get(serve_branded_page))
         .route("/admin.html", get(serve_branded_page))
         .route("/tokens.html", get(serve_branded_page))
+        .route("/account.html", get(serve_branded_page))
         .route("/approvals.html", get(serve_branded_page))
         .route("/docs.html", get(serve_branded_page))
         // Optional auth only: an anonymous request still gets the page (the
@@ -1800,6 +1911,8 @@ async fn run_server(config: Config, database: Db) {
     // Build full router (all Router<()> at this point)
     let mut app: Router<()> = Router::new()
         .route("/api/auth/status", get(api::auth_status))
+        .layer(Extension(password_login.clone()))
+        .layer(Extension(database.clone()))
         .merge(api_routes)
         .merge(ws_route)
         .merge(mcp_route)
@@ -1807,6 +1920,31 @@ async fn run_server(config: Config, database: Db) {
         .merge(connect_route)
         .merge(unauth_routes)
         .merge(html_routes);
+
+    // Signing out, however the person signed in
+    app = app.merge(
+        Router::new()
+            .route("/auth/logout", get(oidc::logout))
+            .layer(Extension(database.clone())),
+    );
+
+    // Signing in with a password: always rate-limited by address, on top of
+    // the pause per account.
+    if password_login.0 {
+        let conf = GovernorConfigBuilder::default()
+            .per_second(1)
+            .burst_size(20)
+            .key_extractor(rate_key.clone())
+            .finish()
+            .expect("Failed to build password login rate limit config");
+        app = app.merge(
+            Router::new()
+                .route("/api/auth/password", post(accounts::routes::sign_in))
+                .route("/api/auth/password/step", post(accounts::routes::step))
+                .layer(Extension(accounts_state))
+                .layer(GovernorLayer::new(conf)),
+        );
+    }
 
     // Add OIDC routes if configured (always rate-limited to prevent brute-force)
     if let Some(ref oidc_st) = oidc_state {
@@ -1825,11 +1963,7 @@ async fn run_server(config: Config, database: Db) {
             .layer(Extension(database.clone()))
             .layer(GovernorLayer::new(auth_rate_conf));
 
-        let logout_route = Router::new()
-            .route("/auth/logout", get(oidc::logout))
-            .layer(Extension(database.clone()));
-
-        app = app.merge(oidc_routes).merge(logout_route);
+        app = app.merge(oidc_routes);
     }
 
     // Add shared layers

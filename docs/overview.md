@@ -35,7 +35,7 @@ My Bastion and Apache Guacamole share the same foundation:
 | **Runtime** | Java (Tomcat + Guice + Jersey) | Rust (single binary) |
 | **Database** | MySQL/PostgreSQL | SQLite (embedded) |
 | **Credential storage** | Database tables | Encrypted SQLite store or Vault KV v2 (server-side only) |
-| **Authentication** | LDAP, RADIUS, TOTP, SAML, database | OIDC SSO + API keys |
+| **Authentication** | LDAP, RADIUS, TOTP, SAML, database | Passwords with TOTP, OIDC SSO, API keys |
 | **Web sessions** | Not supported | Headless Chromium on Xvnc |
 | **Ephemeral SSH keys** | Not supported | Ed25519 keypair per session |
 | **File transfer encryption** | Not supported | LUKS, key in the secret store |

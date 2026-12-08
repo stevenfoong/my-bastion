@@ -125,6 +125,15 @@ web_allowed_networks = ["127.0.0.0/8", "::1/128"]
 # # Omit for plain TCP to guacd.
 # guacd_cert_path = "/etc/mybastion/tls/cert.pem"
 
+# ─── Password accounts ───────────────────────────────────────────────────────
+#
+# People sign in with an email and a password. On by default; nobody has a
+# password until an admin gives them one (docs/roles-and-access-control.md).
+
+# [password_login]
+# enabled = true
+# require_2fa = false   # true: everyone with a password must use an authenticator app
+
 # ─── OIDC (Single Sign-On) ───────────────────────────────────────────────────
 #
 # Enables OpenID Connect authentication. Works with any OIDC provider:
@@ -134,8 +143,8 @@ web_allowed_networks = ["127.0.0.0/8", "::1/128"]
 # variable, which takes precedence over this config file. Recommended for
 # production (Docker secrets, systemd EnvironmentFile, etc.).
 #
-# When OIDC is configured, the web UI shows a login button. API key auth
-# continues to work alongside OIDC.
+# When OIDC is configured, the web UI shows a login button. Passwords and API
+# keys continue to work alongside OIDC.
 
 # [oidc]
 # issuer_url = "https://authentik.example.com/application/o/mybastion/"

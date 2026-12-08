@@ -848,7 +848,10 @@ pub async fn auth_status(
     Extension(site_title): Extension<SiteTitle>,
     Extension(theme): Extension<ThemeData>,
     Extension(drive_configured): Extension<DriveConfigured>,
+    Extension(database): Extension<Db>,
+    Extension(password_login): Extension<PasswordLoginEnabled>,
 ) -> impl IntoResponse {
+    let (has_passwords, has_admin) = password_accounts(database).await;
     // Live provider availability: true once metadata has been discovered and
     // cached. If OIDC is enabled but not yet ready (provider was down at
     // startup and nobody has logged in since), kick off a background discovery
@@ -868,6 +871,10 @@ pub async fn auth_status(
     let mut resp = json!({
         "oidc_enabled": oidc_enabled.0,
         "oidc_available": oidc_available,
+        // Show the password form; offer to make the first account.
+        "password_login": password_login.0 && has_passwords,
+        "password_accounts": password_login.0,
+        "setup_needed": password_login.0 && !has_admin && !oidc_enabled.0,
         "site_title": site_title.0,
         "drive_configured": drive_configured.configured,
         // Lets the entry editor hide file transfer from ad-hoc users below
@@ -905,6 +912,25 @@ pub struct ThemeData {
 /// Marker for whether OIDC is configured.
 #[derive(Clone)]
 pub struct OidcEnabled(pub bool);
+
+/// Whether `[password_login]` is on.
+#[derive(Clone)]
+pub struct PasswordLoginEnabled(pub bool);
+
+/// Whether anyone, and whether an admin, has a password to sign in with.
+async fn password_accounts(database: Db) -> (bool, bool) {
+    tokio::task::spawn_blocking(move || {
+        use crate::accounts::store;
+        let conn = database.lock().unwrap();
+        (
+            store::any(&conn).unwrap_or(false),
+            // On an error, do not offer to make another admin.
+            store::any_admin(&conn).unwrap_or(true),
+        )
+    })
+    .await
+    .unwrap_or((false, true))
+}
 
 /// Handle to the live OIDC state (`None` when OIDC is not configured). Lets the
 /// status endpoint report current provider *availability* (metadata discovered)
@@ -1710,7 +1736,8 @@ fn is_jpeg_magic(body: &[u8]) -> bool {
 
 // ── User management endpoints (admin only) ──
 
-/// GET /api/users — List all OIDC users. Admin only.
+/// GET /api/users — List all users, with whether each can sign in with a
+/// password and has 2FA on. Admin only.
 pub async fn list_users(
     identity: Option<Extension<AuthIdentity>>,
     Extension(database): Extension<Db>,
@@ -1726,8 +1753,25 @@ pub async fn list_users(
     }
 
     let db_clone = database.clone();
-    match tokio::task::spawn_blocking(move || db::list_users(&db_clone)).await {
-        Ok(Ok(users)) => Json(json!(users)).into_response(),
+    match tokio::task::spawn_blocking(move || -> rusqlite::Result<_> {
+        let users = db::list_users(&db_clone)?;
+        let passwords = crate::accounts::store::list(&db_clone.lock().unwrap())?;
+        Ok((users, passwords))
+    })
+    .await
+    {
+        Ok(Ok((users, passwords))) => {
+            let rows: Vec<_> = users
+                .iter()
+                .map(|u| {
+                    let mut row = json!(u);
+                    row["has_password"] = json!(passwords.contains_key(&u.id));
+                    row["totp_enabled"] = json!(passwords.get(&u.id).copied().unwrap_or(false));
+                    row
+                })
+                .collect();
+            Json(json!(rows)).into_response()
+        }
         _ => (
             StatusCode::INTERNAL_SERVER_ERROR,
             Json(json!({"error": "failed to list users"})),
@@ -2473,6 +2517,19 @@ impl Connections {
 
     pub async fn delete_oauth_secret(&self, grant_id: &str) -> Result<(), ConnectionError> {
         self.store().await?.delete_oauth_secret(grant_id).await
+    }
+
+    /// A secret of the server's own, such as `totp/<random id>`.
+    pub async fn get_server_secret(&self, name: &str) -> Result<Option<String>, ConnectionError> {
+        self.store().await?.get_server_secret(name).await
+    }
+
+    pub async fn put_server_secret(&self, name: &str, value: &str) -> Result<(), ConnectionError> {
+        self.store().await?.put_server_secret(name, value).await
+    }
+
+    pub async fn delete_server_secret(&self, name: &str) -> Result<(), ConnectionError> {
+        self.store().await?.delete_server_secret(name).await
     }
 
     /// A folder's AI mode, inherited from the nearest parent that sets one.
@@ -6530,7 +6587,7 @@ pub async fn list_my_tokens(
         _ => {
             return (
                 StatusCode::UNAUTHORIZED,
-                Json(json!({"error": "OIDC authentication required"})),
+                Json(json!({"error": "sign in as a person: an API key has none of these"})),
             )
                 .into_response()
         }
@@ -6578,7 +6635,7 @@ pub async fn revoke_my_token(
         _ => {
             return (
                 StatusCode::UNAUTHORIZED,
-                Json(json!({"error": "OIDC authentication required"})),
+                Json(json!({"error": "sign in as a person: an API key has none of these"})),
             )
                 .into_response()
         }
@@ -6683,7 +6740,7 @@ pub async fn get_my_credentials(
         _ => {
             return (
                 StatusCode::UNAUTHORIZED,
-                Json(json!({"error": "OIDC authentication required"})),
+                Json(json!({"error": "sign in as a person: an API key has none of these"})),
             )
                 .into_response()
         }
@@ -6731,7 +6788,7 @@ pub async fn put_my_credentials(
         _ => {
             return (
                 StatusCode::UNAUTHORIZED,
-                Json(json!({"error": "OIDC authentication required"})),
+                Json(json!({"error": "sign in as a person: an API key has none of these"})),
             )
                 .into_response()
         }
@@ -7273,7 +7330,8 @@ pub struct QuickConnectQuery {
 
 /// GET /api/connect — Quick-connect endpoint for external integrations.
 /// Creates a session and 302-redirects to the client page.
-/// If not authenticated, redirects to /auth/login?next=<original-url>.
+/// If not authenticated, redirects to /?next=<original-url> (password
+/// accounts) or /auth/login?next=<original-url> (single sign-on only).
 #[allow(clippy::too_many_arguments)]
 /// `quick_connect`'s policy check. A pending approval sends the browser to
 /// the connections page, which shows the request and waits for a decision.
@@ -7327,6 +7385,7 @@ pub async fn quick_connect(
     trusted: Option<Extension<TrustedProxies>>,
     Extension(vault): Extension<ConnectionsState>,
     Extension(oidc_enabled): Extension<OidcEnabled>,
+    Extension(password_login): Extension<PasswordLoginEnabled>,
     Extension(database): Extension<Db>,
     request: axum::extract::Request,
 ) -> Response {
@@ -7346,16 +7405,20 @@ pub async fn quick_connect(
     let id = match identity {
         Some(Extension(ref id)) => id.clone(),
         None => {
-            // Not authenticated — redirect to login with next= param
+            // Not authenticated — redirect to login with next= param: the
+            // sign-in page when someone has a password, else straight to SSO.
+            let next = format!("/api/connect?{}", query_string);
+            let encoded = urlencoding::encode(&next);
+            if password_login.0 && password_accounts(database).await.0 {
+                return Redirect::temporary(&format!("/?next={}", encoded)).into_response();
+            }
             if oidc_enabled.0 {
-                let next = format!("/api/connect?{}", query_string);
-                let encoded = urlencoding::encode(&next);
                 return Redirect::temporary(&format!("/auth/login?next={}", encoded))
                     .into_response();
             }
             return quick_connect_error(
                 StatusCode::UNAUTHORIZED,
-                "Authentication required. Sign in via SSO or provide an API key.",
+                "Authentication required. Sign in or provide an API key.",
             );
         }
     };

@@ -40,9 +40,13 @@ cert_path = "/etc/mybastion/tls/cert.pem"
 key_path = "/etc/mybastion/tls/key.pem"
 guacd_cert_path = "/etc/mybastion/tls/cert.pem"
 
-# Single sign-on. Without it, people sign in with an API key (the first admin
-# key is printed in the logs on first start: docker compose logs mybastion).
-# Put the secret in .env as OIDC_CLIENT_SECRET=..., not here.
+# People sign in with an email and a password. The sign-in page creates the
+# first admin account, with the API key printed in the logs on first start
+# (docker compose logs mybastion).
+# [password_login]
+# require_2fa = true    # everyone with a password must use an authenticator app
+
+# Single sign-on. Put the secret in .env as OIDC_CLIENT_SECRET=..., not here.
 # [oidc]
 # issuer_url = "https://login.example.com/realms/main"
 # client_id = "mybastion"

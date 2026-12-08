@@ -1,0 +1,270 @@
+<!DOCTYPE html>
+<!-- Changed for My Bastion (2026). Derived from sol1/rustguac, Apache-2.0; see NOTICE. -->
+<html>
+<head>
+    <meta charset="UTF-8">
+    <title>My Bastion - My account</title>
+    <link rel="stylesheet" href="/mybastion.css">
+    <style>
+        .card {
+            background: var(--surface);
+            border: 1px solid var(--border);
+            padding: var(--s-4) var(--s-5);
+            border-radius: var(--radius);
+            margin-top: var(--s-3);
+            max-width: 560px;
+        }
+        .card p { color: var(--text-muted); margin: 0 0 var(--s-2); }
+        .card label { display: block; margin-top: var(--s-3); max-width: 340px; }
+        .card input { display: block; width: 100%; box-sizing: border-box; margin-top: var(--s-1); }
+        .card button { margin-top: var(--s-4); }
+        .form-note { margin-top: var(--s-2); }
+        .form-note.bad { color: var(--primary); }
+        .form-note:empty { display: none; }
+        .qr { width: 220px; margin: var(--s-3) 0; background: #fff; }
+        .qr svg { display: block; width: 100%; height: auto; }
+        .secret-text { display: block; margin-top: var(--s-1); word-break: break-all; user-select: all; }
+        #recovery-codes { user-select: all; white-space: pre; font-size: var(--fz-md); }
+        [hidden] { display: none !important; }
+    </style>
+    <script>(function(){var c=localStorage.getItem('mybastion_theme_colors');if(c){try{var o=JSON.parse(c),r=document.documentElement.style;for(var k in o)r.setProperty('--'+k.replace(/_/g,'-'),o[k]);if(o.bg_pattern&&o.bg_pattern!=='none'){var s=document.createElement('style');s.id='bg-pattern-style';s.textContent='body{background-image:'+o.bg_pattern+';background-attachment:fixed}';document.head.appendChild(s)}}catch(e){}}})();</script>
+</head>
+<body>
+    <div class="brand-row">
+        <img id="site-logo" src="/logo.svg" alt="">
+        <h1>My Bastion</h1>
+    </div>
+    <nav>
+        <a href="/connections.html">Connections</a>
+        <a href="/sessions.html" id="sessions-link" data-min-role="poweruser">Sessions</a>
+        <a href="/recordings.html">Recordings</a>
+        <a href="/reports.html" id="reports-link" data-min-role="poweruser">Reports</a>
+        <a href="/docs.html">Docs</a>
+        <a href="/approvals.html" id="approvals-link">Approvals</a>
+        <a href="/tokens.html" id="tokens-link" data-min-role="operator">Tokens</a>
+        <a href="/admin.html" id="admin-link" data-min-role="admin">Admin</a>
+        <a href="/connections.html#my-credentials" id="my-creds-nav" title="Manage your saved credential variables"><span class="nav-key">&#128273;</span> Credentials</a>
+        <span id="user-menu-wrapper"><a href="#" id="logout-item">Logout</a><span id="user-menu-btn" title="Preferences">&#9881; Settings</span><div id="user-menu"><a class="um-item" href="/account.html">My account</a><div class="um-divider"></div><div class="um-section-label">Theme</div><div id="um-theme-list"></div></div></span>
+    </nav>
+
+    <div id="no-account" class="card" hidden></div>
+
+    <div id="account" hidden>
+        <div class="card" id="welcome" hidden>
+            <strong>Your account is ready.</strong>
+            <p>One more thing is worth doing now: turn on two-factor sign-in below, because this account opens the way to all your servers.
+            Keep the API key somewhere safe for scripts and emergencies.</p>
+        </div>
+
+        <h2>My account</h2>
+        <div class="card" id="who"></div>
+
+        <div id="password-sections">
+            <h2>Two-factor sign-in</h2>
+            <div class="card">
+                <p id="totp-state"></p>
+
+                <form id="totp-start-form" hidden>
+                    <label>Your password
+                        <input type="password" id="start-password" autocomplete="current-password" required>
+                    </label>
+                    <button type="submit" class="btn-primary">Turn on</button>
+                    <div class="form-note" role="alert"></div>
+                </form>
+
+                <form id="totp-confirm-form" hidden>
+                    <p>Scan this with an authenticator app (Google Authenticator, Microsoft Authenticator, 1Password and others), then type the code it shows.</p>
+                    <div class="qr" id="totp-qr"></div>
+                    <p>Can't scan it? Type this key into the app: <code class="secret-text" id="totp-secret"></code></p>
+                    <label>Code
+                        <input type="text" id="confirm-code" inputmode="numeric" autocomplete="one-time-code" required>
+                    </label>
+                    <button type="submit" class="btn-primary">Confirm</button>
+                    <div class="form-note" role="alert"></div>
+                </form>
+
+                <div id="recovery" hidden>
+                    <p>Your recovery codes. Each works once if you lose your phone. Keep them somewhere safe: they are not shown again.</p>
+                    <pre id="recovery-codes"></pre>
+                    <button type="button" class="btn-primary" id="recovery-saved">I have saved them</button>
+                </div>
+
+                <form id="totp-on-form" hidden>
+                    <label>Your password
+                        <input type="password" id="on-password" autocomplete="current-password" required>
+                    </label>
+                    <label>Code from your app, or a recovery code
+                        <input type="text" id="on-code" autocomplete="one-time-code" autocapitalize="off" spellcheck="false" required>
+                    </label>
+                    <button type="submit" class="btn-primary" value="recovery">New recovery codes</button>
+                    <button type="submit" value="disable" id="totp-off-btn">Turn off</button>
+                    <div class="form-note" role="alert"></div>
+                </form>
+            </div>
+
+            <h2>Change password</h2>
+            <form class="card" id="password-form">
+                <label>Current password
+                    <input type="password" id="current-password" autocomplete="current-password" required>
+                </label>
+                <label>New password (at least 12 characters)
+                    <input type="password" id="new-password" autocomplete="new-password" minlength="12" required>
+                </label>
+                <label>New password again
+                    <input type="password" id="new-password-again" autocomplete="new-password" required>
+                </label>
+                <button type="submit" class="btn-primary">Change password</button>
+                <div class="form-note" role="alert"></div>
+            </form>
+        </div>
+    </div>
+
+    <script>
+        function applyThemeColors(colors){var r=document.documentElement.style;for(var k in colors)r.setProperty('--'+k.replace(/_/g,'-'),colors[k]);var s=document.getElementById('bg-pattern-style');if(!s){s=document.createElement('style');s.id='bg-pattern-style';document.head.appendChild(s)}s.textContent=colors.bg_pattern&&colors.bg_pattern!=='none'?'body{background-image:'+colors.bg_pattern+';background-attachment:fixed}':'';localStorage.setItem('mybastion_theme_colors',JSON.stringify(colors))}
+        var _themePresets={},_adminPreset='aurora';
+        var _themeDescriptions={dark:'Navy & cyan \u2014 the default',light:'Clean white & blue','high-contrast':'Maximum readability',terminal:'Retro green-on-black',nord:'Arctic, muted blues',corporate:'Slate & steel blue',aurora:'Midnight blue with ambient glow',jaguar:'Racing green & gold'};
+        function initTheme(t){if(!t)return;_themePresets=t.presets||{};_adminPreset=t.admin_preset||'aurora';var u=localStorage.getItem('mybastion_theme'),active=u&&_themePresets[u]?u:_adminPreset,colors=(active===_adminPreset)?t.admin_colors:_themePresets[active];if(colors)applyThemeColors(colors);if(t.logo_url){var l=document.getElementById('site-logo');if(l){if(l.src!==t.logo_url&&!l.src.endsWith(t.logo_url))l.src=t.logo_url;l.style.display=''}}var menu=document.getElementById('um-theme-list');if(menu){menu.innerHTML='';Object.keys(_themePresets).forEach(function(name){var item=document.createElement('div');item.className='um-item'+(name===active?' active':'');var sw=document.createElement('span');sw.className='um-swatch';var p=_themePresets[name];sw.style.background='linear-gradient(135deg,'+p.primary+' 50%,'+p.accent+' 50%)';item.appendChild(sw);var info=document.createElement('div');info.className='um-theme-info';var nm=document.createElement('span');nm.className='um-theme-name';nm.textContent=name;info.appendChild(nm);var desc=document.createElement('span');desc.className='um-theme-desc';desc.textContent=_themeDescriptions[name]||'';info.appendChild(desc);item.appendChild(info);item.addEventListener('click',function(){localStorage.setItem('mybastion_theme',name);applyThemeColors(_themePresets[name]);menu.querySelectorAll('.um-item').forEach(function(el){el.classList.remove('active')});item.classList.add('active');document.getElementById('user-menu').style.display='none'});menu.appendChild(item)})}}
+        var _ub=document.getElementById('user-menu-btn');if(_ub)_ub.addEventListener('click',function(e){e.stopPropagation();var m=document.getElementById('user-menu');m.style.display=m.style.display==='block'?'none':'block'});document.addEventListener('click',function(){var m=document.getElementById('user-menu');if(m)m.style.display='none'});
+        fetch('/api/auth/status').then(function(r){return r.json()}).then(function(d){
+            if(d.site_title){document.title=d.site_title+' - My account';document.querySelector('h1').textContent=d.site_title;}
+            initTheme(d.theme);
+        });
+
+        function byId(id) { return document.getElementById(id); }
+
+        byId('logout-item').addEventListener('click', function() {
+            sessionStorage.removeItem('mybastion_api_key');
+            fetch('/auth/logout', { credentials: 'same-origin' })
+            .finally(function() { window.location.href = '/'; });
+        });
+
+        function noAccount(text) {
+            byId('no-account').textContent = text;
+            byId('no-account').hidden = false;
+        }
+
+        function post(path, body) {
+            return fetch(path, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                credentials: 'same-origin',
+                body: JSON.stringify(body)
+            }).then(function(res) {
+                return res.json().catch(function() { return {}; }).then(function(data) {
+                    if (!res.ok) throw new Error(data.error || 'Something went wrong (' + res.status + ').');
+                    return data;
+                });
+            });
+        }
+
+        // `send` gets the pressed button's value and may return the text to
+        // show when it worked.
+        function onSubmit(id, send) {
+            var form = byId(id);
+            var note = form.querySelector('.form-note');
+            var buttons = form.querySelectorAll('button');
+            form.addEventListener('submit', function(e) {
+                e.preventDefault();
+                note.textContent = '';
+                buttons.forEach(function(b) { b.disabled = true; });
+                Promise.resolve(e.submitter && e.submitter.value).then(send).then(function(text) {
+                    form.reset();
+                    note.className = 'form-note';
+                    note.textContent = text || '';
+                }).catch(function(err) {
+                    note.className = 'form-note bad';
+                    note.textContent = err.message;
+                }).finally(function() { buttons.forEach(function(b) { b.disabled = false; }); });
+            });
+        }
+
+        function showTotp(part) {
+            ['totp-start-form', 'totp-confirm-form', 'recovery', 'totp-on-form'].forEach(function(id) {
+                byId(id).hidden = id !== part;
+            });
+        }
+
+        function showRecovery(data) {
+            byId('welcome').hidden = true;
+            byId('totp-state').textContent = 'On.';
+            byId('recovery-codes').textContent = data.recovery_codes.join('\n');
+            showTotp('recovery');
+        }
+
+        function load() {
+            return fetch('/api/me/account', { credentials: 'same-origin' }).then(function(res) {
+                if (res.status === 401) { window.location.href = '/'; return; }
+                if (res.status === 404) return noAccount('Password accounts are turned off on this server.');
+                if (!res.ok) throw new Error();
+                return res.json().then(showAccount);
+            }).catch(function() { noAccount('Could not load your account. Try again in a moment.'); });
+        }
+
+        function showAccount(a) {
+            byId('account').hidden = false;
+            byId('who').textContent = (a.name ? a.name + ', ' : '') + a.email + ' (' + a.role + ')';
+            if (!a.has_password) {
+                byId('password-sections').hidden = true;
+                byId('who').textContent += '. You sign in with single sign-on: your password and two-factor sign-in are kept by your provider.';
+                return;
+            }
+            byId('welcome').hidden = a.totp_enabled || !/[?&]welcome=1/.test(location.search);
+            byId('totp-off-btn').hidden = a.require_2fa;
+            byId('totp-state').textContent = a.totp_enabled
+                ? 'On. Recovery codes left: ' + a.recovery_left + '.'
+                : 'Off. With it on, signing in also needs a code from an app on your phone, so a stolen password is not enough.';
+            showTotp(a.totp_enabled ? 'totp-on-form' : 'totp-start-form');
+        }
+
+        onSubmit('totp-start-form', function() {
+            return post('/api/me/2fa/start', { password: byId('start-password').value }).then(function(d) {
+                byId('totp-qr').innerHTML = d.qr;
+                byId('totp-secret').textContent = d.secret;
+                showTotp('totp-confirm-form');
+                byId('confirm-code').focus();
+            });
+        });
+
+        onSubmit('totp-confirm-form', function() {
+            return post('/api/me/2fa/confirm', { code: byId('confirm-code').value }).then(showRecovery);
+        });
+
+        onSubmit('totp-on-form', function(action) {
+            var body = { password: byId('on-password').value, code: byId('on-code').value };
+            if (action === 'disable') return post('/api/me/2fa/disable', body).then(load);
+            return post('/api/me/2fa/recovery', body).then(showRecovery);
+        });
+
+        byId('recovery-saved').addEventListener('click', function() {
+            byId('recovery-codes').textContent = '';
+            load();
+        });
+
+        onSubmit('password-form', function() {
+            if (byId('new-password').value !== byId('new-password-again').value) {
+                throw new Error('The two passwords are not the same.');
+            }
+            return post('/api/me/password', {
+                current_password: byId('current-password').value,
+                new_password: byId('new-password').value
+            }).then(function() { return 'Password changed. Other browsers signed in as you have to sign in again.'; });
+        });
+
+        if (sessionStorage.getItem('mybastion_api_key')) {
+            // A key is never on the page GET, so the server served the anonymous variant.
+            document.documentElement.setAttribute('data-role-level', '4');
+            noAccount('You are signed in with an API key, which has no account of its own. Log out and sign in with your email and password.');
+        } else {
+            fetch('/api/me', { credentials: 'same-origin' })
+            .then(function(r) { return r.ok ? r.json() : null; })
+            .then(function(me) {
+                var level = { admin: 4, poweruser: 3, operator: 2, viewer: 1 };
+                if (me) document.documentElement.setAttribute('data-role-level', String(level[me.role] || 0));
+            });
+            load();
+        }
+    </script>
+    <script src="/search.js"></script>
+    <script src="/ui.js"></script>
+</body>
+</html>
