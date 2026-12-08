@@ -11,15 +11,18 @@
 #     provider is asked again on refresh: dropping the user from a group
 #     cuts the folder off, and revoking them ends the grant;
 #   - a disabled user, a denied client and a revoked grant lose access;
+#   - she sees the recordings of her own AI's sessions, and no others;
 #   - bad PKCE and unregistered redirect URIs are refused.
 #
-# Usage: ./tests/test_mcp_oauth.sh   (PORT=18101, IDP_PORT=18102)
+# Usage: ./tests/test_mcp_oauth.sh   (PORT=18101, IDP_PORT=18102, GUACD_PORT=14831)
 
 set -uo pipefail
 
 cd "$(dirname "$0")/.."
 PORT="${PORT:-18101}"
 IDP_PORT="${IDP_PORT:-18102}"
+GUACD_PORT="${GUACD_PORT:-14831}"
+GUACD="${GUACD:-/opt/mybastion/sbin/guacd}"
 U="http://127.0.0.1:$PORT"
 IDP="http://127.0.0.1:$IDP_PORT"
 cargo build -q || exit 1
@@ -28,9 +31,11 @@ W=$(mktemp -d /tmp/mybastion-oauth.XXXXXX)
 MARK="mybastion-oauth-test-$$"
 PID=
 IPID=
+GPID=
 cleanup() {
     [ -n "$PID" ] && kill "$PID" 2>/dev/null
     [ -n "$IPID" ] && kill "$IPID" 2>/dev/null
+    [ -n "$GPID" ] && kill "$GPID" 2>/dev/null
     [ -f ~/.ssh/authorized_keys ] && sed -i "/$MARK/d" ~/.ssh/authorized_keys
     rm -rf "$W"
 }
@@ -42,6 +47,9 @@ check() {
 }
 json() { python3 -c "import json,sys; d=json.load(sys.stdin); print(eval(sys.argv[1], {}, {'d': d}))" "$1"; }
 
+[ -x "$GUACD" ] || { echo "SKIP: no guacd at $GUACD"; exit 1; }
+LD_LIBRARY_PATH="$(dirname "$GUACD")/../lib" "$GUACD" -b 127.0.0.1 -l "$GUACD_PORT" -f -L warning >"$W/guacd.log" 2>&1 &
+GPID=$!
 python3 tests/fake_oidc.py "$IDP_PORT" mybastion-test "$W" &
 IPID=$!
 for _ in $(seq 50); do curl -s -o /dev/null "$IDP/jwks" && break; sleep 0.2; done
@@ -57,6 +65,7 @@ listen_addr = "127.0.0.1:$PORT"
 db_path = "$W/mybastion.db"
 static_path = "$PWD/static"
 recording_path = "$W/rec"
+guacd_addr = "127.0.0.1:$GUACD_PORT"
 
 [storage]
 path = "$W/secrets.db"
@@ -125,6 +134,29 @@ check "$(tool "$AT" run_ssh '{"connection":"shared/prod/web01","command":"id"}' 
 AUDIT=$(curl -s -H "$A" "$U/api/admin/policy-audit?limit=200")
 check "$(echo "$AUDIT" | json "any(r['event']=='command_run' and r['actor']=='user:alice@example.com via ai:Claude' for r in d)")" True "audited as user:alice via ai:Claude"
 check "$(curl -s -H "$A" "$U/api/admin/ai-grants" | json '[(g["email"], g["client_name"], g["idp_linked"]) for g in d]')" "[('alice@example.com', 'Claude', True)]" "the grant keeps an identity provider link"
+
+echo "== recordings"
+CLI add-user --email bob@example.com --role poweruser >/dev/null
+CLI add-ai-agent --name nightly >"$W/agent"
+AGENT=$(sed -n 's/^Agent Key: //p' "$W/agent")
+for who in "$AT" "$AGENT"; do
+    SID=$(tool "$who" open_session '{"connection":"shared/lab/web01"}' | json '__import__("json").loads(d["body"]["result"]["content"][0]["text"])["session_id"]')
+    tool "$who" close_session "{\"session_id\":\"$SID\"}" >/dev/null
+done
+for _ in $(seq 25); do [ "$(curl -s -H "$A" "$U/api/recordings" | json 'len(d)')" = 2 ] && break; sleep 0.2; done
+check "$(curl -s -H "$A" "$U/api/recordings" | json 'sorted(r["user"] for r in d)')" "['ai:nightly', 'user:alice@example.com via ai:Claude']" "admins see every recording"
+usertoken() { post "$A" /api/admin/user-tokens "{\"email\":\"$1\",\"name\":\"t\"}" >/dev/null; json 'd["token"]' < "$W/out.json"; }
+AL="Authorization: Bearer $(usertoken alice@example.com)"
+BO="Authorization: Bearer $(usertoken bob@example.com)"
+check "$(curl -s -H "$AL" "$U/api/recordings" | json '[r["user"] for r in d]')" "['user:alice@example.com via ai:Claude']" "she sees her own AI's only"
+check "$(curl -s -H "$BO" "$U/api/recordings" | json 'd')" "[]" "another poweruser sees none"
+check "$(curl -s -H "$AL" "$U/api/me" | json 'd["recordings"]') $(curl -s -H "$BO" "$U/api/me" | json 'd["recordings"]')" "True False" "/api/me says who has any"
+for who in "user:alice@example.com via ai:Claude" ai:nightly; do
+    REC=$(curl -s -H "$A" "$U/api/recordings" | python3 -c 'import json,sys; print(next(r["name"] for r in json.load(sys.stdin) if r["user"] == sys.argv[1]))' "$who")
+    WANT=$([ "$who" = ai:nightly ] && echo "404 404" || echo "200 404")
+    check "$(for h in "$AL" "$BO"; do curl -s -o /dev/null -w '%{http_code} ' -H "$h" "$U/api/recordings/$REC"; done | sed 's/ $//')" "$WANT" "playing the one of $who (her, another)"
+done
+check "$(curl -s -o /dev/null -w '%{http_code}' -H "$BO" "$U/api/typescripts")" 403 "typescripts are for admins"
 
 echo "== refresh"
 F=$(oc refresh "$U" "$CID" "$RT")

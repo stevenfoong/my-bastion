@@ -416,11 +416,11 @@ To build your own client, open the WebSocket at `ws_url` with the `guacamole` su
 
 ### `GET /api/recordings`
 
-List all recording files. Requires **poweruser** role or higher. When MP4 conversion is available on the server, each recording has an `mp4` field with the state of its MP4 (see below); without it, the field is left out.
+List recordings. Admins see all of them; anyone else sees only those of sessions their own AI client opened ([MCP](mcp.md), owner `user:<email> via ai:<client>`). When MP4 conversion is available on the server, each recording has an `mp4` field with the state of its MP4 (see below); without it, the field is left out.
 
 ### `GET /api/recordings/:name`
 
-Serve a recording file for playback. Requires **poweruser** role or higher. Filename is validated against path traversal.
+Serve a recording file for playback. The same rule as the list: `404` for a recording the caller may not see. Filename is validated against path traversal.
 
 ### `POST /api/recordings/:name/mp4`
 
@@ -597,7 +597,7 @@ Optional body to override or supply credentials at connect time:
 }
 ```
 
-`keyboard_layout` is the connecting user's own keyboard (**Settings > My keyboard layout** in the UI). It applies to RDP entries with no `server_layout` of their own, and to VDI desktops. A name guacd doesn't know is ignored.
+`keyboard_layout` is the connecting user's own keyboard (**Keyboard layout** in the user menu). It applies to RDP entries with no `server_layout` of their own, and to VDI desktops. A name guacd doesn't know is ignored.
 
 Prompted credentials are used for the current session only and are never stored. Jump host credentials always come from the stored entry and cannot be overridden at connect time.
 
@@ -966,9 +966,16 @@ Returns current user info. Requires authentication.
   "groups": ["engineering"],
   "auth_type": "oidc",
   "vault_enabled": true,
-  "vault_configured": true
+  "vault_configured": true,
+  "recordings": false
 }
 ```
+
+`recordings`: whether there are recordings this caller may see.
+
+### `GET /api/me/recent`
+
+Up to four connections the caller opened last and may still open, newest first: `[{"scope", "folder", "entry"}]`, with `entry` as in the folder's entry list.
 
 ### `POST /api/auth/password`
 

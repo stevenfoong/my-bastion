@@ -52,14 +52,15 @@ test('Tab is trapped between the two buttons and Enter acts on the focused one',
     expect(api.calls.filter(c => c.method === 'DELETE').length).toBe(0);
 });
 
-test('connections: deleting an entry and terminating a session use the dialog too', async ({ page }) => {
+test('connections: deleting an entry uses the dialog too', async ({ page }) => {
     const api = await installApi(page, { role: 'admin' });
     page.on('dialog', d => { throw new Error('native dialog raised: ' + d.message()); });
     await page.goto('/connections.html');
     await settle(page);
     await page.locator('.folder-row').filter({ hasText: /beta/ }).first().click();
     await expect(page.locator('#entries-title')).toHaveText(/beta/);
-    const row = page.locator('.main .entries-table tbody tr').filter({ hasText: 'app01' });
+    const row = page.locator('.entries-table tbody tr').filter({ hasText: 'app01' });
+    await row.locator('.more > summary').click();
     await row.locator('button', { hasText: /^delete$/i }).first().click();
     const dialog = page.locator('#rg-dialog');
     await expect(dialog).toBeVisible();

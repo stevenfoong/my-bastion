@@ -38,7 +38,7 @@ test('Connect on a fullscreen entry launches the embedded frame with the measure
     // Exit tears it down and the page underneath is unchanged.
     await page.locator('#rg-session-exit').click();
     await expect(overlay).toHaveCount(0);
-    await expect(page.locator('#entries-title')).toBeVisible();
+    await expect(page.locator('#entries-content')).toBeVisible();
 });
 
 test('a non-fullscreen entry connects the old way, with no frame', async ({ page }) => {

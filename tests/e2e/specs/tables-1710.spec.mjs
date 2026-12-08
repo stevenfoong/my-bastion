@@ -82,10 +82,10 @@ test('connections: long hostnames and a jump host still fit at 1710px', async ({
     await installApi(page, { role: 'admin', folders: [wideFolder()] });
     await page.goto('/connections.html');
     await settle(page);
-    await page.locator('.folder-row').filter({ hasText: /wide/ }).first().click();
     await expect(page.locator('.entries-table tbody tr').first()).toBeVisible();
     await tableFits(page, '.entries-table');
     // The last admin action must be on screen, not just the table box.
+    await page.locator('.entries-table .more > summary').first().click();
     const del = await page.locator('[data-delete-entry]').first().boundingBox();
     expect(del.x + del.width).toBeLessThanOrEqual(page.viewportSize().width);
     await noHorizontalOverflow(page);

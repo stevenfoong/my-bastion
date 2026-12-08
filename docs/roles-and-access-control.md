@@ -10,7 +10,9 @@ My Bastion implements a 4-tier role hierarchy:
 | **admin** | 4 | Full access — manage users, connections, recordings, sessions, group mappings, all API tokens |
 | **poweruser** | 3 | Ad-hoc connections (Connect to a host) + connections connect + self-service API tokens |
 | **operator** | 2 | Connections connect only (no ad-hoc connections); can view own API tokens |
-| **viewer** | 1 | Read-only — view sessions and recordings; no API token access |
+| **viewer** | 1 | Read-only — view own sessions; no API token access |
+
+Everything except the connections is in **Settings** (click your name, top right). It shows each person what their role allows. The "Admin page" in these docs is the part of Settings only admins see.
 
 Roles are hierarchical: each role includes all permissions of lower roles. For example, a poweruser can do everything an operator can, plus open ad-hoc connections.
 
@@ -133,8 +135,9 @@ Their role, group mappings, tokens and credentials are kept. This is CLI-only on
 
 | Endpoint | Required role | Notes |
 |----------|--------------|-------|
-| `GET /api/recordings` | operator | List recordings |
-| `GET /api/recordings/:name` | operator | Download/play recording |
+| `GET /api/recordings` | any user | Admins: every recording. Anyone else: only those of sessions their own AI client opened |
+| `GET /api/recordings/:name` | any user | Download/play; the same rule, `404` otherwise |
+| `GET /api/typescripts` | admin | List SSH typescripts |
 | `DELETE /api/recordings/:name` | admin | Delete recording |
 
 ### User management

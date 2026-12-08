@@ -27,6 +27,7 @@ test('the folder modal has a Display name field and sends it', async ({ page }) 
     await settle(page);
     await page.locator('.folder-row').filter({ hasText: /beta/ }).first().click();
     await expect(page.locator('#entries-title')).toHaveText('beta');
+    await page.locator('#folder-more > summary').click();
     await page.locator('#btn-edit-folder').click();
     const display = page.locator('#fm-display');
     await expect(display).toBeVisible();

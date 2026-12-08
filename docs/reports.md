@@ -14,7 +14,7 @@ The top of the reports page shows four summary metrics:
 
 ## Session history
 
-A searchable, sortable table of all past and current sessions. Each row includes the user who created the session, the connections entry and folder (if applicable), session type (SSH, RDP, VNC, Web), hostname, start time, duration, status, and a link to the recording if one exists.
+A searchable, sortable table of all past and current sessions. Each row includes the user who created the session, the connections entry and folder (if applicable), session type (SSH, RDP, VNC, Web), hostname, start time, duration, status, and, for admins, a link to the recording if one exists.
 
 The table supports:
 

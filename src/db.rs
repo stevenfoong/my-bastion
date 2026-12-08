@@ -1558,6 +1558,32 @@ pub fn insert_session_history(
     Ok(())
 }
 
+/// The connections `created_by` opened last, newest first, each once: entry
+/// keys as `scope/folder/entry`. Ad-hoc sessions have none.
+pub fn recent_entry_keys(db: &Db, created_by: &str, limit: u32) -> rusqlite::Result<Vec<String>> {
+    let conn = db.lock().unwrap();
+    let mut stmt = conn.prepare(
+        "SELECT address_book_entry FROM session_history
+         WHERE created_by = ?1 AND address_book_entry IS NOT NULL
+         GROUP BY address_book_entry ORDER BY MAX(id) DESC LIMIT ?2",
+    )?;
+    let rows = stmt.query_map(params![created_by, limit], |r| r.get(0))?;
+    rows.collect()
+}
+
+/// Whether any recorded session's owner starts with `prefix` (see
+/// `recording::ai_owner_prefix`).
+pub fn has_recording_by_prefix(db: &Db, prefix: &str) -> rusqlite::Result<bool> {
+    let conn = db.lock().unwrap();
+    conn.query_row(
+        "SELECT EXISTS(SELECT 1 FROM session_history
+         WHERE recording_file IS NOT NULL
+           AND lower(substr(created_by, 1, length(?1))) = lower(?1))",
+        params![prefix],
+        |r| r.get(0),
+    )
+}
+
 /// Mark a session as ended in the history table.
 pub fn end_session_history(
     db: &Db,
@@ -1973,6 +1999,39 @@ mod tests {
             query_session_history(&db, None, None, Some("ssh"), None, None, 100, 0).unwrap();
         assert_eq!(total, 1);
         assert_eq!(rows[0]["session_type"], "ssh");
+    }
+
+    #[test]
+    fn recent_entries_are_the_callers_own_newest_first_once_each() {
+        let db = init_db(std::path::Path::new(":memory:")).unwrap();
+        let add = |id: &str, who: &str, entry: Option<&str>| {
+            insert_session_history(&db, id, "ssh", "h", None, "", who, entry, None, None).unwrap()
+        };
+        add("1", "alice", Some("shared/prod/web01"));
+        add("2", "alice", Some("shared/prod/db01"));
+        add("3", "bob", Some("shared/prod/secret"));
+        add("4", "alice", None);
+        add("5", "alice", Some("shared/prod/web01"));
+        assert_eq!(
+            recent_entry_keys(&db, "alice", 10).unwrap(),
+            ["shared/prod/web01", "shared/prod/db01"]
+        );
+        assert_eq!(recent_entry_keys(&db, "alice", 1).unwrap().len(), 1);
+    }
+
+    #[test]
+    fn ai_recordings_are_found_by_owner_only() {
+        let db = init_db(std::path::Path::new(":memory:")).unwrap();
+        let owner = "user:a_b@example.com via ai:Claude";
+        insert_session_history(&db, "1", "ssh", "h", None, "", owner, None, None, None).unwrap();
+        let has = |email: &str| {
+            has_recording_by_prefix(&db, &crate::recording::ai_owner_prefix(email)).unwrap()
+        };
+        assert!(!has("a_b@example.com"), "not recorded yet");
+        end_session_history(&db, "1", "completed", 1, Some("1.guac")).unwrap();
+        assert!(has("A_B@example.com"));
+        assert!(!has("axb@example.com"));
+        assert!(!has("b@example.com"));
     }
 
     #[test]

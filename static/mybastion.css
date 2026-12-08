@@ -8,137 +8,166 @@
    ============================================================ */
 
 :root {
-    /* theme palette */
-    --primary: #e94560; --primary-hover: #c73652;
-    --accent: #5bc0be; --accent-hover: #4aa3a1;
-    --bg: #1a1a2e; --surface: #16213e; --input: #0f3460;
-    --text: #e0e0e0; --text-muted: #aaa; --border: #333;
-    --text-dim: #666; --text-on-primary: #fff; --btn-disabled: #555;
-    --status-pending: #f0c040; --status-active: #5bc0be;
-    --status-completed: #888; --status-error: #e94560; --status-expired: #666;
-    --type-ssh-bg: #1b4332; --type-ssh-fg: #52b788;
-    --type-rdp-bg: #3d1f00; --type-rdp-fg: #f0a050;
-    --type-vnc-bg: #2d1b4e; --type-vnc-fg: #b07ff0;
-    --type-web-bg: #1a1a4e; --type-web-fg: #7b8ff0;
-    --type-vdi-bg: #0e2a2a; --type-vdi-fg: #2dd4bf;
-    --hop-bg: #1b4332; --hop-fg: #52b788;
+    /* theme palette: the light preset (src/config.rs), until the page's
+       theme arrives */
+    --primary: #2563eb; --primary-hover: #1d4ed8;
+    --accent: #2563eb; --accent-hover: #1d4ed8;
+    --bg: #f4f6f9; --surface: #fff; --input: #f1f5f9;
+    --text: #1e293b; --text-muted: #56637a; --border: #e2e8f0;
+    --text-dim: #7b8794; --text-on-primary: #fff; --btn-disabled: #cbd5e1;
+    --status-pending: #d97706; --status-active: #15803d;
+    --status-completed: #94a3b8; --status-error: #dc2626; --status-expired: #cbd5e1;
+    --type-ssh-bg: #dcfce7; --type-ssh-fg: #166534;
+    --type-rdp-bg: #ffedd5; --type-rdp-fg: #9a3412;
+    --type-vnc-bg: #f3e8ff; --type-vnc-fg: #6b21a8;
+    --type-web-bg: #dbeafe; --type-web-fg: #1e40af;
+    --type-vdi-bg: #ccfbf1; --type-vdi-fg: #0f766e;
+    --hop-bg: #dcfce7; --hop-fg: #166534;
     --bg-pattern: none;
 
+    /* type: one font for the interface, one for what is literally text on a
+       machine (codes, commands, keys) */
+    --font: "Segoe UI", system-ui, -apple-system, Roboto, "Helvetica Neue", sans-serif;
+    --font-mono: ui-monospace, Consolas, Menlo, "DejaVu Sans Mono", monospace;
+
     /* spacing (4px unit) */
-    --s-1: 4px;  --s-2: 8px;  --s-3: 14px;
-    --s-4: 20px; --s-5: 28px; --s-6: 40px;
+    --s-1: 4px;  --s-2: 8px;  --s-3: 12px;
+    --s-4: 16px; --s-5: 24px; --s-6: 32px;
 
     /* geometry */
-    --radius: 2px;
+    --radius: 8px;
+    --shadow: 0 1px 2px rgba(15, 23, 42, 0.06);
+    --shadow-pop: 0 12px 32px rgba(15, 23, 42, 0.18);
 
     /* control heights */
-    --ctl-sm: 38px;
-    --ctl-md: 44px;
-    --ctl-lg: 54px;
+    --ctl-sm: 32px;
+    --ctl-md: 38px;
+    --ctl-lg: 42px;
 
     /* type scale — fz-md == body */
-    --fz-xs: 14px;
-    --fz-sm: 16px;
-    --fz-md: 18px;
-    --fz-lg: 20px;
-    --fz-xl: 24px;
+    --fz-xs: 12px;
+    --fz-sm: 14px;
+    --fz-md: 15px;
+    --fz-lg: 17px;
+    --fz-xl: 22px;
+
+    /* page frame */
+    --gutter: 24px;
+    --header: 60px;
+    --side: 216px;
 }
 
 /* ── Reset / base ─────────────────────────────── */
 body {
-    font-family: monospace;
+    font-family: var(--font, system-ui, sans-serif);
     background-color: var(--bg);
     background-image: var(--bg-pattern);
     background-attachment: fixed;
     min-height: 100vh;
-    color: var(--text);
-    padding: var(--s-5) var(--s-6);
-    font-size: 18px;
-    line-height: 1.55;
-    margin: 0;
-}
-
-/* Narrow desktops (a 1710px MacBook display, 1600px monitors): a tighter
-   page gutter. Shared here so every page shifts together and switching
-   tabs does not snap the content sideways. */
-@media (max-width: 1800px) {
-    body { padding: var(--s-4) var(--s-4); }
-}
-
-h1 { color: var(--primary); margin: 0; font-size: 30px; letter-spacing: 0.02em; font-weight: bold; }
-h2 { color: var(--primary); font-size: var(--fz-lg); margin-top: var(--s-5); letter-spacing: 0.02em; }
-h3 { color: var(--text); font-size: var(--fz-md); margin-top: var(--s-4); letter-spacing: 0.02em; }
-a { color: var(--accent); }
-code { background: var(--surface); padding: 2px var(--s-1); border-radius: var(--radius); font-size: 0.9em; }
-
-.brand-row { display: flex; align-items: center; gap: var(--s-3); }
-.brand-row #site-logo { height: 36px; width: auto; display: block; }
-
-/* ── Navigation ─────────────────────────────── */
-nav {
-    margin-top: var(--s-4);
-    margin-bottom: var(--s-5);
-    padding-bottom: var(--s-3);
-    border-bottom: 1px solid var(--border);
-    display: flex;
-    align-items: center;
-    gap: var(--s-5);
-    font-size: var(--fz-md);
-}
-nav a {
-    text-decoration: none;
-    color: var(--text-muted);
-    padding: var(--s-1) 0;
-    margin: 0;
-    position: relative;
-    line-height: 1.4;
-}
-nav a:hover { color: var(--text); text-decoration: none; }
-/* The key glyph before Credentials renders as a large colour emoji; keep it to text height. */
-nav .nav-key { font-size: 0.75em; vertical-align: 0.05em; margin-right: 0.1em; }
-nav a.active { color: var(--primary); font-weight: bold; }
-nav a.active::after {
-    content: '';
-    position: absolute;
-    left: 0; right: 0;
-    bottom: calc(var(--s-3) * -1 - 1px);
-    height: 2px;
-    background: var(--primary);
-}
-
-#user-menu-wrapper {
-    margin-left: auto;
-    display: inline-flex;
-    align-items: center;
-    gap: var(--s-3);
-    position: relative;
-    float: none;
-}
-#logout-item {
-    color: var(--text-muted);
-    font-size: var(--fz-md);
-    text-decoration: none;
-    padding: var(--s-1) 0;
-    line-height: 1.4;
-    margin: 0;
-}
-#logout-item:hover { color: var(--primary); }
-#user-menu-btn {
-    cursor: pointer;
-    color: var(--text-muted);
-    font-size: var(--fz-md);
-    display: inline-flex;
-    align-items: center;
-    gap: var(--s-1);
-    padding: 0 var(--s-2);
-    height: var(--ctl-sm);
-    border: 1px solid var(--border);
-    border-radius: var(--radius);
-    line-height: 1;
     box-sizing: border-box;
-    transition: color .12s, border-color .12s;
+    color: var(--text);
+    padding: 0 var(--gutter) var(--s-6);
+    font-size: var(--fz-md);
+    line-height: 1.5;
+    margin: 0;
 }
-#user-menu-btn:hover { color: var(--text); border-color: var(--text-muted); }
+
+h1 { color: var(--text); margin: 0; font-size: 18px; font-weight: 600; }
+h2 { color: var(--text); font-size: var(--fz-lg); font-weight: 600; margin: var(--s-5) 0 var(--s-2); }
+h3 { color: var(--text); font-size: var(--fz-md); font-weight: 600; margin-top: var(--s-5); }
+a { color: var(--accent); }
+code, pre, kbd { font-family: var(--font-mono); }
+code { background: var(--input); padding: 2px var(--s-1); border-radius: var(--radius); font-size: 0.9em; }
+
+/* ── Header (shell.js fills it in) ─────────────── */
+.brand-row { display: flex; align-items: center; gap: var(--s-3); }
+.brand-row #site-logo { height: 28px; width: auto; display: block; }
+.brand-row:has(.brand-link) {
+    position: sticky; top: 0; z-index: 300;
+    flex: none;
+    height: var(--header);
+    box-sizing: border-box;
+    margin: 0 calc(var(--gutter) * -1);
+    padding: 0 var(--gutter);
+    background: var(--surface);
+    border-bottom: 1px solid var(--border);
+}
+.brand-link { display: flex; align-items: center; gap: var(--s-2); text-decoration: none; white-space: nowrap; }
+.brand-right { margin-left: auto; order: 9; display: flex; align-items: center; gap: var(--s-3); }
+#approvals-badge {
+    padding: 4px var(--s-3);
+    border-radius: 999px;
+    background: var(--status-pending);
+    color: #fff;
+    font-size: var(--fz-sm); font-weight: 600;
+    text-decoration: none; white-space: nowrap;
+}
+#approvals-badge[hidden] { display: none; }
+
+/* ── Settings: sidebar on the left, the page beside it ── */
+body.settings-page { padding-left: calc(var(--side) + var(--gutter) * 2); }
+body.settings-page .brand-row { margin-left: calc((var(--side) + var(--gutter) * 2) * -1); }
+#settings-nav {
+    position: fixed; left: 0; top: var(--header); bottom: 0;
+    width: calc(var(--side) + var(--gutter));
+    box-sizing: border-box;
+    padding: var(--s-3);
+    overflow-y: auto;
+    scrollbar-width: thin; scrollbar-color: var(--border) transparent;
+    background: var(--surface);
+    border-right: 1px solid var(--border);
+    z-index: 100;
+}
+#settings-nav a {
+    display: block;
+    padding: 6px var(--s-3);
+    border-radius: 6px;
+    color: var(--text-muted);
+    font-size: var(--fz-sm);
+    text-decoration: none;
+}
+#settings-nav a:hover { background: var(--input); color: var(--text); }
+#settings-nav a.active {
+    background: color-mix(in srgb, var(--primary) 12%, transparent);
+    color: var(--primary); font-weight: 600;
+}
+.nav-group {
+    padding: var(--s-3) var(--s-3) var(--s-1);
+    color: var(--text-dim);
+    font-size: var(--fz-xs); font-weight: 600;
+}
+@media (max-width: 900px) {
+    body.settings-page { padding-left: var(--gutter); }
+    body.settings-page .brand-row { margin-left: calc(var(--gutter) * -1); }
+    #settings-nav { position: static; width: auto; margin: var(--s-3) 0; border: 1px solid var(--border); border-radius: var(--radius); }
+    .nav-group { display: none !important; }
+    #settings-nav a { display: inline-block; }
+}
+
+/* ── User menu ─────────────────────────────── */
+#user-menu-wrapper { position: relative; display: inline-flex; }
+#user-menu-btn {
+    max-width: 260px;
+    height: var(--ctl-sm);
+    padding: 0 var(--s-3);
+    background: transparent;
+    border: 1px solid var(--border);
+    color: var(--text);
+    font-weight: 500;
+}
+#user-menu-btn:hover { background: var(--input); border-color: var(--border); }
+#user-menu-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.um-caret { color: var(--text-dim); }
+.um-details > summary { list-style: none; }
+.um-details > summary::-webkit-details-marker { display: none; }
+.um-details > summary::after { content: "\203A"; margin-left: auto; color: var(--text-dim); }
+.um-details[open] > summary::after { transform: rotate(90deg); }
+button.um-item, a.um-item {
+    width: 100%; height: auto; box-sizing: border-box;
+    justify-content: flex-start;
+    background: transparent; border: 0; border-radius: 0;
+    font-weight: normal; text-align: left; text-decoration: none; line-height: 1.5;
+}
 
 #user-menu {
     display: none;
@@ -148,17 +177,17 @@ nav a.active::after {
     background: var(--surface);
     border: 1px solid var(--border);
     border-radius: var(--radius);
-    min-width: 260px;
+    min-width: 240px;
+    max-height: calc(100vh - var(--header) - var(--s-4));
+    overflow-y: auto;
     z-index: 50;
     padding: var(--s-1) 0;
-    box-shadow: 0 8px 24px rgba(0,0,0,0.4);
+    box-shadow: var(--shadow-pop);
 }
 .um-section-label {
     padding: var(--s-2) var(--s-3) var(--s-1);
     font-size: var(--fz-xs);
     color: var(--text-dim);
-    text-transform: uppercase;
-    letter-spacing: 0.1em;
 }
 .um-item {
     padding: var(--s-2) var(--s-3);
@@ -169,11 +198,10 @@ nav a.active::after {
     font-size: var(--fz-sm);
     color: var(--text);
 }
-nav a.um-item { padding: var(--s-2) var(--s-3); color: var(--text); }
-.um-item:hover { background: var(--input); }
+.um-item:hover, button.um-item:hover { background: var(--input); color: var(--text); }
 .um-item.active { color: var(--accent); }
 .um-theme-info { display: flex; flex-direction: column; }
-.um-theme-name { font-weight: bold; }
+.um-theme-name { font-weight: 500; }
 .um-theme-desc { font-size: var(--fz-xs); color: var(--text-dim); }
 .um-swatch {
     display: inline-block;
@@ -198,7 +226,7 @@ button {
     color: var(--text-on-primary);
     border: 1px solid var(--primary);
     border-radius: var(--radius);
-    font-family: monospace;
+    font-family: var(--font, system-ui, sans-serif);
     font-size: var(--fz-md);
     font-weight: bold;
     line-height: 1;
@@ -266,7 +294,7 @@ button.btn-primary {
     height: var(--ctl-sm);
     padding: 0 var(--s-2);
     font-size: var(--fz-sm);
-    font-family: monospace;
+    font-family: var(--font, system-ui, sans-serif);
     cursor: pointer;
     border-radius: var(--radius);
 }
@@ -291,7 +319,7 @@ textarea {
     background: var(--input);
     border: 1px solid var(--border);
     color: var(--text);
-    font-family: monospace;
+    font-family: var(--font, system-ui, sans-serif);
     font-size: var(--fz-md);
     padding: 0 var(--s-2);
     height: var(--ctl-md);
@@ -303,7 +331,7 @@ textarea { height: auto; padding: var(--s-2); line-height: 1.5; }
 input:focus, select:focus, textarea:focus {
     outline: none;
     border-color: var(--primary);
-    box-shadow: 0 0 0 2px rgba(233, 69, 96, 0.18);
+    box-shadow: 0 0 0 3px color-mix(in srgb, var(--primary) 20%, transparent);
 }
 
 label {
@@ -311,8 +339,6 @@ label {
     margin-top: var(--s-3);
     color: var(--text-muted);
     font-size: var(--fz-xs);
-    text-transform: uppercase;
-    letter-spacing: 0.08em;
 }
 
 /* ── Generic tables ─────────────────────────────── */
@@ -320,26 +346,24 @@ table {
     border-collapse: collapse;
     width: 100%;
     margin-top: var(--s-3);
-    border: 1px solid var(--border);
+    background: var(--surface);
+    border-radius: var(--radius);
+    box-shadow: 0 0 0 1px var(--border);
 }
 th, td {
     text-align: left;
-    padding: var(--s-3) var(--s-4);
+    padding: 10px var(--s-3);
     border-bottom: 1px solid var(--border);
-    font-size: var(--fz-md);
+    font-size: var(--fz-sm);
     vertical-align: middle;
 }
 th {
     color: var(--text-muted);
-    font-size: var(--fz-sm);
-    font-weight: normal;
-    text-transform: uppercase;
-    letter-spacing: 0.12em;
-    background: var(--surface);
+    font-size: var(--fz-xs);
+    font-weight: 600;
     line-height: 1.6;
 }
-tbody tr:nth-child(even) { background: rgba(255,255,255,0.02); }
-tbody tr:hover { background: var(--surface); }
+tbody tr:hover { background: var(--input); }
 tbody tr:last-child td { border-bottom: none; }
 
 /* ── Status colors (session/token lifecycle) ─────────────── */
@@ -353,13 +377,12 @@ tbody tr:last-child td { border-bottom: none; }
 /* ── Session type badges ─────────────────────────────── */
 .type-badge {
     display: inline-block;
-    padding: 3px var(--s-2);
-    border-radius: var(--radius);
-    font-size: var(--fz-sm);
-    font-weight: bold;
-    letter-spacing: 0.12em;
+    padding: 2px var(--s-2);
+    border-radius: 6px;
+    font-size: var(--fz-xs);
+    font-weight: 600;
     text-transform: uppercase;
-    min-width: 52px;
+    min-width: 34px;
     text-align: center;
     line-height: 1.5;
 }
@@ -385,20 +408,17 @@ tbody tr:last-child td { border-bottom: none; }
 .section-head strong {
     color: var(--accent);
     font-size: var(--fz-sm);
-    text-transform: uppercase;
-    letter-spacing: 0.14em;
     font-weight: bold;
 }
 .section-count {
     color: var(--text-muted);
     font-size: var(--fz-sm);
     font-weight: normal;
-    letter-spacing: 0.04em;
 }
 
 /* ── Empty / error messages ─────────────────────────────── */
 .empty { color: var(--text-dim); margin: var(--s-5) 0; font-size: var(--fz-md); }
-#global-error, #error { color: var(--primary); margin-top: var(--s-2); white-space: pre-wrap; font-size: var(--fz-md); }
+#global-error, #error { color: var(--status-error); margin-top: var(--s-2); white-space: pre-wrap; font-size: var(--fz-md); }
 .no-vault { color: var(--text-muted); margin: var(--s-5) 0; }
 
 .empty-state {
@@ -411,8 +431,6 @@ tbody tr:last-child td { border-bottom: none; }
 .empty-state h3 {
     color: var(--accent);
     margin: 0 0 var(--s-2);
-    text-transform: uppercase;
-    letter-spacing: 0.08em;
     font-size: var(--fz-lg);
 }
 .empty-state p { color: var(--text-muted); margin: 0 0 var(--s-4); }
@@ -423,7 +441,7 @@ tbody tr:last-child td { border-bottom: none; }
     display: none;
     position: fixed;
     top: 0; left: 0; right: 0; bottom: 0;
-    background: rgba(0,0,0,0.75);
+    background: rgba(15, 23, 42, 0.5);
     /* Above the brand row (300), which the global search lifts over its own
        results overlay (200): a dialog must cover the search box too. */
     z-index: 1000;
@@ -441,7 +459,7 @@ tbody tr:last-child td { border-bottom: none; }
     max-width: 600px;
     max-height: 85vh;
     overflow-y: auto;
-    box-shadow: 0 16px 48px rgba(0,0,0,0.55);
+    box-shadow: var(--shadow-pop);
 }
 .modal h3 {
     color: var(--primary);
@@ -449,16 +467,12 @@ tbody tr:last-child td { border-bottom: none; }
     padding-bottom: var(--s-2);
     border-bottom: 1px solid var(--border);
     font-size: var(--fz-lg);
-    text-transform: uppercase;
-    letter-spacing: 0.08em;
 }
 .modal label {
     display: block;
     margin-top: var(--s-3);
     color: var(--text-muted);
     font-size: var(--fz-xs);
-    text-transform: uppercase;
-    letter-spacing: 0.08em;
 }
 .modal input, .modal select, .modal textarea {
     display: block;
@@ -467,14 +481,12 @@ tbody tr:last-child td { border-bottom: none; }
     background: var(--input);
     border: 1px solid var(--border);
     color: var(--text);
-    font-family: monospace;
+    font-family: var(--font, system-ui, sans-serif);
     font-size: var(--fz-md);
     padding: 0 var(--s-2);
     height: var(--ctl-md);
     border-radius: var(--radius);
     box-sizing: border-box;
-    text-transform: none;
-    letter-spacing: 0;
 }
 .modal textarea { height: auto; padding: var(--s-2); }
 /* Checkboxes / radios live inside labels and shouldn't take the full
@@ -491,8 +503,6 @@ tbody tr:last-child td { border-bottom: none; }
 }
 .modal label:has(> input[type="checkbox"]),
 .modal label:has(> input[type="radio"]) {
-    text-transform: none;
-    letter-spacing: 0;
     font-size: var(--fz-sm);
     color: var(--text);
     cursor: pointer;
@@ -503,7 +513,7 @@ tbody tr:last-child td { border-bottom: none; }
 .modal input:focus, .modal select:focus, .modal textarea:focus {
     outline: none;
     border-color: var(--primary);
-    box-shadow: 0 0 0 2px rgba(233, 69, 96, 0.18);
+    box-shadow: 0 0 0 3px color-mix(in srgb, var(--primary) 20%, transparent);
 }
 .modal-actions {
     margin-top: var(--s-4);
@@ -558,8 +568,6 @@ tbody tr:last-child td { border-bottom: none; }
     color: var(--accent);
     font-weight: bold;
     font-size: 0.9em;
-    text-transform: uppercase;
-    letter-spacing: 0.04em;
     padding: 0.55em 0 0.35em;
 }
 .cred-group-caret {
@@ -586,8 +594,6 @@ tbody tr:last-child td { border-bottom: none; }
     font-size: var(--fz-xs);
     color: var(--text-dim);
     margin-top: var(--s-1);
-    text-transform: none;
-    letter-spacing: 0;
 }
 .pw-wrap { position: relative; }
 .pw-wrap input { padding-right: 2.4em; }
@@ -637,8 +643,6 @@ tbody tr:last-child td { border-bottom: none; }
 .status-card .label {
     color: var(--text-muted);
     font-size: var(--fz-xs);
-    text-transform: uppercase;
-    letter-spacing: 0.1em;
 }
 .status-card .value {
     color: var(--accent);
@@ -661,7 +665,6 @@ tbody tr:last-child td { border-bottom: none; }
     font-size: var(--fz-xs);
     margin-right: var(--s-1);
     margin-bottom: var(--s-1);
-    letter-spacing: 0.06em;
 }
 .feat-on { background: var(--type-ssh-bg); color: var(--type-ssh-fg); }
 .feat-off { background: var(--border); color: var(--text-dim); }
@@ -675,6 +678,7 @@ form.card,
     padding: var(--s-4) var(--s-5);
     margin-top: var(--s-3);
 }
+.add-form > input, .add-form > select, .add-form > button { margin-top: 3px; margin-bottom: 3px; }
 
 /* ── Hop cards (SSH jump host editor — used by addressbook + sessions) ── */
 .hop-card {
@@ -696,12 +700,12 @@ form.card,
     display: inline; width: 100%; height: var(--ctl-sm);
     padding: 0 var(--s-2); font-size: var(--fz-md);
     background: var(--input); border: 1px solid var(--border); color: var(--text);
-    font-family: monospace; border-radius: var(--radius); box-sizing: border-box;
+    font-family: var(--font, system-ui, sans-serif); border-radius: var(--radius); box-sizing: border-box;
 }
 .hop-card-header .hop-remove {
     color: var(--primary); cursor: pointer; font-size: var(--fz-sm);
     background: none; border: 1px solid transparent;
-    padding: 0 var(--s-2); font-family: monospace; font-weight: normal;
+    padding: 0 var(--s-2); font-family: var(--font, system-ui, sans-serif); font-weight: normal;
     height: var(--ctl-sm);
 }
 .hop-card-header .hop-remove:hover {
@@ -715,7 +719,7 @@ form.card,
     display: block; width: 100%;
     padding: 0 var(--s-2); height: var(--ctl-md); margin-top: var(--s-1);
     background: var(--input); border: 1px solid var(--border); color: var(--text);
-    font-family: monospace; font-size: var(--fz-md);
+    font-family: var(--font, system-ui, sans-serif); font-size: var(--fz-md);
     border-radius: var(--radius); box-sizing: border-box;
 }
 .hop-card-body textarea { height: auto; padding: var(--s-2); }
@@ -753,7 +757,6 @@ form.card,
     padding: 2px var(--s-2);
     border-radius: var(--radius);
     font-size: var(--fz-sm);
-    letter-spacing: 0.06em;
 }
 
 /* ── Pagination ─────────────────────────────── */
@@ -768,7 +771,7 @@ form.card,
     background: transparent;
     color: var(--text);
     border: 1px solid var(--border);
-    font-family: monospace;
+    font-family: var(--font, system-ui, sans-serif);
     font-size: var(--fz-sm);
     height: var(--ctl-sm);
     padding: 0 var(--s-3);
@@ -801,8 +804,6 @@ form.card,
 .summary-card .card-label {
     color: var(--text-muted);
     font-size: var(--fz-xs);
-    text-transform: uppercase;
-    letter-spacing: 0.1em;
 }
 .summary-card .card-value {
     color: var(--accent);
@@ -858,17 +859,21 @@ form.card,
    right on the first paint: no fetch-then-show, no reflow, nothing popping
    in after the header has drawn. A page reconciles the attribute from
    /api/me for identities the page GET could not carry (API keys). */
-nav a[data-min-role] { display: none; }
-html[data-role-level="2"] nav a[data-min-role="operator"],
-html[data-role-level="3"] nav a[data-min-role="operator"],
-html[data-role-level="3"] nav a[data-min-role="poweruser"],
-html[data-role-level="4"] nav a[data-min-role] { display: inline; }
+#settings-nav [data-min-role] { display: none; }
+html[data-role-level="2"] #settings-nav [data-min-role="operator"],
+html[data-role-level="3"] #settings-nav [data-min-role="operator"],
+html[data-role-level="3"] #settings-nav [data-min-role="poweruser"],
+html[data-role-level="4"] #settings-nav [data-min-role] { display: block; }
 html:not([data-role-level="4"]) .admin-only { display: none !important; }
+
+/* Recordings: admins, and people whose own AI client recorded a session. */
+#recordings-link { display: none !important; }
+html[data-recordings] #recordings-link, html[data-role-level="4"] #recordings-link { display: block !important; }
 
 /* ── Entry names ──
    "host (Tenant)" display names read as the host over a quieter subline. */
 .entry-name { display: block; color: var(--text); }
-.entry-sub { display: block; font-size: var(--fz-xs); color: var(--text-dim); margin-top: 1px; letter-spacing: 0.02em; }
+.entry-sub { display: block; font-size: var(--fz-xs); color: var(--text-dim); margin-top: 1px; }
 
 /* ── Facet filters (filters.js) ──────────────────────────── */
 .rg-filters {
@@ -880,8 +885,6 @@ html:not([data-role-level="4"]) .admin-only { display: none !important; }
 .rg-filters-label {
     color: var(--text-muted);
     font-size: var(--fz-sm);
-    text-transform: uppercase;
-    letter-spacing: 0.12em;
 }
 .rg-facet { position: relative; }
 .rg-facet[hidden] { display: none; }
@@ -895,7 +898,7 @@ html:not([data-role-level="4"]) .admin-only { display: none !important; }
     border: 1px solid var(--border);
     border-radius: var(--radius);
     color: var(--text-muted);
-    font-family: monospace;
+    font-family: var(--font, system-ui, sans-serif);
     font-size: var(--fz-sm);
     cursor: pointer;
     white-space: nowrap;
@@ -933,7 +936,7 @@ html:not([data-role-level="4"]) .admin-only { display: none !important; }
     background: var(--surface);
     border: 1px solid var(--border);
     border-radius: var(--radius);
-    box-shadow: 0 10px 28px rgba(0, 0, 0, 0.5);
+    box-shadow: var(--shadow-pop);
 }
 .rg-facet-menu.right { left: auto; right: 0; }
 .rg-facet-menu[hidden] { display: none; }
@@ -945,7 +948,7 @@ html:not([data-role-level="4"]) .admin-only { display: none !important; }
     border: 1px solid transparent;
     border-radius: var(--radius);
     color: var(--text-muted);
-    font-family: monospace;
+    font-family: var(--font, system-ui, sans-serif);
     font-size: var(--fz-xs);
     height: var(--ctl-sm);
     padding: 0 var(--s-2);
@@ -963,8 +966,6 @@ html:not([data-role-level="4"]) .admin-only { display: none !important; }
     color: var(--text);
     font-size: var(--fz-sm);
     font-weight: normal;
-    text-transform: none;
-    letter-spacing: normal;
     cursor: pointer;
 }
 .rg-facet-opt:hover { background: var(--input); }
@@ -979,7 +980,7 @@ html:not([data-role-level="4"]) .admin-only { display: none !important; }
     border: 1px solid transparent;
     border-radius: var(--radius);
     color: var(--text-muted);
-    font-family: monospace;
+    font-family: var(--font, system-ui, sans-serif);
     font-size: var(--fz-sm);
     height: var(--ctl-sm);
     padding: 0 var(--s-2);
@@ -1008,19 +1009,18 @@ html:not([data-role-level="4"]) .admin-only { display: none !important; }
 /* ── Global connection search (search.js) and the results overlay ──
    Shared by every page and by the connections folder view, so the markup
    is generated in one place (search.js) and styled in one place here. */
-.brand-row { position: relative; }
-.brand-row:has(.global-search) { z-index: 300; } /* lift the search above the overlay */
 .global-search {
-    position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%);
-    width: min(640px, 42vw); min-width: 320px;
+    position: relative;
+    flex: 0 1 460px; min-width: 160px;
+    margin-left: var(--s-5);
     display: flex; align-items: center;
 }
 .global-search input[type="search"] {
-    width: 100%; height: 48px;
-    padding: 0 52px 0 46px;
-    font-size: var(--fz-lg);
+    width: 100%; height: var(--ctl-md);
+    padding: 0 44px 0 36px;
+    font-size: var(--fz-sm);
     background: var(--input); border: 1px solid var(--border); border-radius: 6px;
-    color: var(--text); box-sizing: border-box; font-family: monospace;
+    color: var(--text); box-sizing: border-box; font-family: var(--font, system-ui, sans-serif);
     transition: border-color 0.15s, box-shadow 0.15s;
 }
 .global-search input[type="search"]:focus {
@@ -1029,38 +1029,23 @@ html:not([data-role-level="4"]) .admin-only { display: none !important; }
 }
 .global-search input[type="search"]:disabled { opacity: 0.6; cursor: progress; }
 .global-search-icon {
-    position: absolute; left: 16px; top: 50%; transform: translateY(-50%) rotate(-45deg);
-    color: var(--text-dim); font-size: 22px; line-height: 1; pointer-events: none;
+    position: absolute; left: 12px; top: 50%; transform: translateY(-50%) rotate(-45deg);
+    color: var(--text-dim); font-size: 18px; line-height: 1; pointer-events: none;
 }
 .global-search:focus-within .global-search-icon { color: var(--accent); }
 .global-search-key {
     position: absolute; right: 14px; top: 50%; transform: translateY(-50%);
-    font-family: monospace; font-size: var(--fz-xs); color: var(--text-dim);
+    font-family: var(--font, system-ui, sans-serif); font-size: var(--fz-xs); color: var(--text-dim);
     border: 1px solid var(--border); border-radius: 4px; padding: 1px 7px; line-height: 1.5;
     pointer-events: none;
 }
 .global-search:focus-within .global-search-key, .global-search.has-value .global-search-key { display: none; }
-/* "Connect to a host" (search.js, poweruser and up): beside the centred box
-   on wide screens, after it in the row on narrow ones. */
-.global-adhoc {
-    position: absolute; top: 50%; transform: translateY(-50%);
-    left: calc(50% + max(min(640px, 42vw), 320px) / 2 + var(--s-3));
-    height: 48px; white-space: nowrap;
-}
-@media (max-width: 1180px) {
-    /* Relative, so the icon and key hint stay on the box rather than on
-       whatever follows it in the row. */
-    .global-search { position: relative; left: auto; top: auto; transform: none; margin-left: auto; width: 360px; min-width: 0; }
-    .global-adhoc { position: static; transform: none; height: var(--ctl-sm); }
-}
-/* Phones: a 16px gutter, and the box takes a row of its own under the logo
-   and the button. */
+/* "Connect to a host" (search.js, poweruser and up) follows the box. */
+.global-adhoc { white-space: nowrap; }
 @media (max-width: 640px) {
-    body { padding-left: 16px; padding-right: 16px; }
-    .brand-row:has(.global-search), .brand-row:has(.global-adhoc) { flex-wrap: wrap; row-gap: var(--s-2); }
-    .global-search { order: 3; width: 100%; margin-left: 0; }
-    .global-search input[type="search"] { height: 40px; }
-    .global-adhoc { margin-left: auto; }
+    :root { --gutter: 16px; }
+    .brand-row:has(.global-search), .brand-row:has(.global-adhoc) { flex-wrap: wrap; height: auto; row-gap: var(--s-2); padding-top: var(--s-2); padding-bottom: var(--s-2); }
+    .global-search { order: 10; flex: 1 0 100%; margin-left: 0; }
 }
 #search-overlay {
     display: none;
@@ -1068,7 +1053,7 @@ html:not([data-role-level="4"]) .admin-only { display: none !important; }
     z-index: 200;
     background: color-mix(in srgb, var(--bg) 62%, transparent);
     backdrop-filter: blur(4px); -webkit-backdrop-filter: blur(4px);
-    padding: 86px var(--s-5) var(--s-5);
+    padding: calc(var(--header) + var(--s-4)) var(--s-5) var(--s-5);
     justify-content: center; align-items: flex-start;
 }
 #search-overlay.open { display: flex; }
@@ -1079,7 +1064,7 @@ html:not([data-role-level="4"]) .admin-only { display: none !important; }
     background: var(--surface);
     border: 1px solid var(--border);
     border-radius: 10px;
-    box-shadow: 0 24px 70px rgba(0, 0, 0, 0.6);
+    box-shadow: var(--shadow-pop);
     overflow: hidden;
     animation: rg-search-in 140ms ease-out both;
 }
@@ -1107,8 +1092,6 @@ html:not([data-role-level="4"]) .admin-only { display: none !important; }
 }
 #search-results .entries-table th {
     color: var(--text-muted);
-    text-transform: uppercase;
-    letter-spacing: 0.08em;
     font-size: var(--fz-xs);
     font-weight: normal;
     position: sticky; top: 0;
@@ -1137,7 +1120,7 @@ html:not([data-role-level="4"]) .admin-only { display: none !important; }
 .search-results .entry-name, .search-results .entry-sub { display: block; overflow: hidden; text-overflow: ellipsis; }
 .search-results .entry-sub { color: var(--text-muted); font-size: var(--fz-xs); }
 .search-results .folder-cell .fname { display: block; overflow: hidden; text-overflow: ellipsis; }
-.search-results .folder-cell .fkey { display: block; overflow: hidden; text-overflow: ellipsis; color: var(--text-dim); font-size: var(--fz-xs); letter-spacing: 0.04em; }
+.search-results .folder-cell .fkey { display: block; overflow: hidden; text-overflow: ellipsis; color: var(--text-dim); font-size: var(--fz-xs); }
 .search-results .folder-cell .folder-scope { margin-right: var(--s-1); }
 .search-results .host-cell { color: var(--text-muted); }
 .search-results .actions-cell { text-align: right; overflow: visible; text-overflow: clip; white-space: nowrap; }
@@ -1169,7 +1152,7 @@ html:not([data-role-level="4"]) .admin-only { display: none !important; }
     height: 32px; padding: 0 var(--s-3, 14px);
     background: rgba(20,24,38,0.72); color: var(--text, #e0e0e0);
     border: 1px solid var(--border, #333); border-radius: var(--radius, 2px);
-    font-family: monospace; font-size: var(--fz-sm, 16px); cursor: pointer;
+    font-family: var(--font, system-ui, sans-serif); font-size: var(--fz-sm, 16px); cursor: pointer;
     opacity: 0.35; transition: opacity 0.15s;
 }
 .rg-session-btn:hover { opacity: 1; background: var(--surface, #16213e); border-color: var(--primary, #e94560); color: var(--text, #e0e0e0); }

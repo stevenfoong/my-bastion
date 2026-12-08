@@ -943,22 +943,21 @@ pub struct DriveConfigured {
     pub enabled: bool,
 }
 
-/// GET /api/recordings — List all recording files. Requires poweruser+ role.
+/// GET /api/recordings — List the recordings the caller may see: all for an
+/// admin, those of their own AI sessions for anyone else.
 pub async fn list_recordings(
     State(manager): State<AppState>,
     identity: Option<Extension<AuthIdentity>>,
     mp4: Option<Extension<Arc<crate::recording_mp4::Mp4Converter>>>,
 ) -> impl IntoResponse {
-    match &identity {
-        Some(Extension(id)) if id.has_role("poweruser") => {}
-        _ => {
-            return (
-                StatusCode::FORBIDDEN,
-                Json(json!({"error": "requires poweruser or admin role"})),
-            )
-                .into_response();
-        }
-    }
+    // Admins get every recording, anyone else those of their own AI sessions.
+    let Some(Extension(id)) = identity else {
+        return (
+            StatusCode::UNAUTHORIZED,
+            Json(json!({"error": "not authenticated"})),
+        )
+            .into_response();
+    };
     let recording_path = manager.recording_path().to_path_buf();
     // Each recording's MP4 state (#241), when conversion is available here;
     // the field is left out otherwise, which is how the page knows.
@@ -979,6 +978,11 @@ pub async fn list_recordings(
                 Some(n) => n.to_string(),
                 None => continue,
             };
+            let sidecar = crate::recording::read_meta(&path);
+            let owner = sidecar.as_ref().and_then(|m| m.user.as_deref());
+            if !crate::recording::may_see(&id, owner) {
+                continue;
+            }
             let meta = match std::fs::metadata(&path) {
                 Ok(m) => m,
                 Err(_) => continue,
@@ -997,7 +1001,7 @@ pub async fn list_recordings(
                 "modified": modified,
             });
             // Read sidecar .meta file for extra context
-            if let Some(sidecar) = crate::recording::read_meta(&path) {
+            if let Some(sidecar) = sidecar {
                 if let Some(ref e) = sidecar.address_book_entry {
                     rec["address_book_entry"] = json!(e);
                 }
@@ -1038,13 +1042,12 @@ pub async fn list_recordings(
     }
 }
 
-/// GET /api/typescripts - List SSH typescript recordings (#159). Requires
-/// poweruser+ role.
+/// GET /api/typescripts - List SSH typescript recordings (#159). Admin only.
 ///
 /// **List only by design.** Unlike `.guac` recordings, the typescript
 /// content is never served or downloadable through the web UI: a
 /// typescript captures the full terminal output (which can include
-/// passwords typed at prompts or secrets printed to screen). A poweruser
+/// passwords typed at prompts or secrets printed to screen). An admin
 /// can see *that* a session was recorded (connection, time, size) for
 /// accountability, but retrieving the actual log requires direct access
 /// to the mybastion host or storage. There is deliberately no serve or
@@ -1055,11 +1058,11 @@ pub async fn list_typescripts(
     identity: Option<Extension<AuthIdentity>>,
 ) -> impl IntoResponse {
     match &identity {
-        Some(Extension(id)) if id.has_role("poweruser") => {}
+        Some(Extension(id)) if id.has_role("admin") => {}
         _ => {
             return (
                 StatusCode::FORBIDDEN,
-                Json(json!({"error": "requires poweruser or admin role"})),
+                Json(json!({"error": "admin role required"})),
             )
                 .into_response();
         }
@@ -1474,28 +1477,14 @@ pub async fn report_summary(
     }
 }
 
-/// GET /api/recordings/{name} — Serve a .guac recording file. Requires poweruser+ role.
+/// GET /api/recordings/{name} — Serve a .guac recording file (`check_recording_read`).
 pub async fn serve_recording(
     State(manager): State<AppState>,
     Path(name): Path<String>,
     identity: Option<Extension<AuthIdentity>>,
 ) -> impl IntoResponse {
-    match &identity {
-        Some(Extension(id)) if id.has_role("poweruser") => {}
-        _ => {
-            return (
-                StatusCode::FORBIDDEN,
-                Json(json!({"error": "requires poweruser or admin role"})),
-            )
-                .into_response();
-        }
-    }
-    if !is_safe_recording_name(&name, manager.recording_path()) {
-        return (
-            StatusCode::BAD_REQUEST,
-            Json(json!({"error": "invalid recording name"})),
-        )
-            .into_response();
+    if let Err(refused) = check_recording_read(&identity, &name, manager.recording_path()) {
+        return refused;
     }
 
     let path = manager.recording_path().join(&name);
@@ -1525,28 +1514,34 @@ pub async fn serve_recording(
         .into_response()
 }
 
-/// The check every recording read makes (download, MP4): poweruser or
-/// admin, and a plain `.guac` name inside the recording directory.
+/// The check every recording read makes (download, MP4): a plain `.guac` name
+/// inside the recording directory, and a recording the caller may see. One
+/// they may not see looks the same as one that does not exist.
 #[allow(clippy::result_large_err)]
 fn check_recording_read(
     identity: &Option<Extension<AuthIdentity>>,
     name: &str,
     recording_dir: &std::path::Path,
 ) -> Result<(), Response> {
-    match identity {
-        Some(Extension(id)) if id.has_role("poweruser") => {}
-        _ => {
-            return Err((
-                StatusCode::FORBIDDEN,
-                Json(json!({"error": "requires poweruser or admin role"})),
-            )
-                .into_response())
-        }
-    }
+    let Some(Extension(id)) = identity else {
+        return Err((
+            StatusCode::UNAUTHORIZED,
+            Json(json!({"error": "not authenticated"})),
+        )
+            .into_response());
+    };
     if !is_safe_recording_name(name, recording_dir) {
         return Err((
             StatusCode::BAD_REQUEST,
             Json(json!({"error": "invalid recording name"})),
+        )
+            .into_response());
+    }
+    let owner = crate::recording::read_meta(&recording_dir.join(name)).and_then(|m| m.user);
+    if !crate::recording::may_see(id, owner.as_deref()) {
+        return Err((
+            StatusCode::NOT_FOUND,
+            Json(json!({"error": "recording not found"})),
         )
             .into_response());
     }
@@ -1973,16 +1968,26 @@ pub async fn me(
     identity: Option<Extension<AuthIdentity>>,
     Extension(vault): Extension<ConnectionsState>,
     Extension(vault_configured): Extension<StoreConfigured>,
+    Extension(database): Extension<Db>,
 ) -> impl IntoResponse {
     match identity {
         Some(Extension(id)) => {
             let vault_available = vault.is_available().await;
+            // Whether the Recordings page has anything for this caller.
+            let recordings = id.has_role("admin")
+                || matches!(&id, AuthIdentity::User { email, .. }
+                    if db::has_recording_by_prefix(
+                        &database,
+                        &crate::recording::ai_owner_prefix(email),
+                    )
+                    .unwrap_or(false));
             Json(json!({
                 "name": id.display_name(),
                 "role": id.role(),
                 "groups": id.groups(),
                 "vault_enabled": vault_available,
                 "vault_configured": vault_configured.0,
+                "recordings": recordings,
             }))
             .into_response()
         }
@@ -1992,6 +1997,72 @@ pub async fn me(
         )
             .into_response(),
     }
+}
+
+/// How many connections `my_recent` answers with.
+const RECENT_CONNECTIONS: usize = 4;
+
+/// GET /api/me/recent — The saved connections the caller opened last, newest
+/// first, as `{scope, folder, entry}`. One that was deleted, or whose folder
+/// they may no longer open, is left out.
+pub async fn my_recent(
+    identity: Option<Extension<AuthIdentity>>,
+    Extension(vault): Extension<ConnectionsState>,
+    Extension(database): Extension<Db>,
+) -> impl IntoResponse {
+    let id = match identity {
+        Some(Extension(ref id)) if id.has_role("operator") => id,
+        _ => {
+            return (
+                StatusCode::FORBIDDEN,
+                Json(json!({"error": "operator role required"})),
+            )
+                .into_response()
+        }
+    };
+    let keys = match db::recent_entry_keys(&database, id.display_name(), 20) {
+        Ok(keys) => keys,
+        Err(e) => {
+            return (
+                StatusCode::INTERNAL_SERVER_ERROR,
+                Json(json!({"error": e.to_string()})),
+            )
+                .into_response()
+        }
+    };
+    let mut recent = Vec::new();
+    for key in keys {
+        if recent.len() == RECENT_CONNECTIONS {
+            break;
+        }
+        // scope/folder/entry, where the folder may be a path itself.
+        let Some((scope, rest)) = key.split_once('/') else {
+            continue;
+        };
+        let Some((folder, name)) = rest.rsplit_once('/') else {
+            continue;
+        };
+        let allowed = id.has_role("admin")
+            || vault
+                .resolve_folder_access(scope, folder, id.folder_subject())
+                .await
+                .unwrap_or(false);
+        if !allowed {
+            continue;
+        }
+        let Ok(entry) = vault.get_entry(scope, folder, name).await else {
+            continue;
+        };
+        let defaults = vault
+            .effective_folder_defaults(scope, folder)
+            .await
+            .ok()
+            .flatten();
+        let mut info = crate::connections::EntryInfo::from((name, &entry));
+        info.apply_inherited(&entry, defaults.as_ref());
+        recent.push(json!({"scope": scope, "folder": folder, "entry": info}));
+    }
+    Json(json!(recent)).into_response()
 }
 
 #[derive(Deserialize)]
@@ -9991,11 +10062,27 @@ mod tests {
 
     #[test]
     fn recording_mp4_access_matches_recording_download() {
-        // The MP4 endpoints (#241) share the download's check: poweruser or
-        // admin, and a plain .guac name inside the recording directory.
+        // The MP4 endpoints (#241) share the download's check: admins read
+        // every recording, anyone else only their own AI sessions'.
         let dir = std::env::temp_dir().join(format!("mybastion-rec-acl-{}", std::process::id()));
         std::fs::create_dir_all(&dir).unwrap();
+        let record = |name: &str, owner: &str| {
+            std::fs::write(dir.join(name), "x").unwrap();
+            let meta = crate::recording::RecordingMeta {
+                address_book_entry: None,
+                created_at: String::new(),
+                user: Some(owner.into()),
+                folder: None,
+                entry_display_name: None,
+                session_type: None,
+            };
+            crate::recording::write_meta(&dir.join(name), &meta).unwrap();
+        };
         std::fs::write(dir.join("s.guac"), "x").unwrap();
+        record("own.guac", "u@example.com");
+        record("ai.guac", "user:u@example.com via ai:Claude");
+        record("other-ai.guac", "user:bu@example.com via ai:Claude");
+        record("agent.guac", "ai:helper");
         let user = |role: &str| {
             Some(Extension(AuthIdentity::User {
                 email: "u@example.com".into(),
@@ -10008,21 +10095,22 @@ mod tests {
                 .err()
                 .map(|r| r.status())
         };
-        assert_eq!(status(&user("poweruser"), "s.guac"), None);
-        assert_eq!(status(&user("admin"), "s.guac"), None);
-        assert_eq!(
-            status(&Some(Extension(AuthIdentity::ApiKey("k".into()))), "s.guac"),
-            None
-        );
-        assert_eq!(
-            status(&user("operator"), "s.guac"),
-            Some(StatusCode::FORBIDDEN)
-        );
-        assert_eq!(
-            status(&user("viewer"), "s.guac"),
-            Some(StatusCode::FORBIDDEN)
-        );
-        assert_eq!(status(&None, "s.guac"), Some(StatusCode::FORBIDDEN));
+        let key = Some(Extension(AuthIdentity::ApiKey("k".into())));
+        for name in [
+            "s.guac",
+            "own.guac",
+            "ai.guac",
+            "other-ai.guac",
+            "agent.guac",
+        ] {
+            assert_eq!(status(&user("admin"), name), None, "{name}");
+            assert_eq!(status(&key, name), None, "{name}");
+            for role in ["poweruser", "operator", "viewer"] {
+                let want = (name != "ai.guac").then_some(StatusCode::NOT_FOUND);
+                assert_eq!(status(&user(role), name), want, "{role} {name}");
+            }
+            assert_eq!(status(&None, name), Some(StatusCode::UNAUTHORIZED));
+        }
         for bad in ["../s.guac", "a/s.guac", "s.mp4", "..guac", "s.guac\0"] {
             assert_eq!(
                 status(&user("admin"), bad),

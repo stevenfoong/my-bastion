@@ -14,7 +14,7 @@ test('a db_query policy is created with statement classes and listed', async ({ 
             }
         }
     });
-    await page.goto('/admin.html');
+    await page.goto('/admin.html#policies');
     await settle(page);
     await page.locator('#pol-name').fill('no unbounded writes');
     await page.locator('#pol-subject-kind').selectOption('any');

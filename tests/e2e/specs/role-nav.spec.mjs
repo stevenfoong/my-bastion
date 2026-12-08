@@ -1,47 +1,66 @@
-// Every page carries the same navigation, gated by role through the
-// data-role-level attribute on <html> and data-min-role on the links: a
-// viewer never sees Sessions, Reports, Tokens or Admin, an admin sees all
-// of them, and the link order is identical from page to page.
+// The home page has connections only; every other page carries the Settings
+// list, gated by role through data-role-level on <html> and data-min-role on
+// the links. Recordings also shows to someone whose own AI made one.
 import { test, expect } from '@playwright/test';
 import { installApi, settle } from '../lib/api.mjs';
 
-const PAGES = ['/connections.html', '/sessions.html', '/recordings.html', '/reports.html'];
-const ALL = ['Connections', 'Sessions', 'Recordings', 'Reports', 'Docs', 'Approvals', 'Tokens', 'Admin'];
+const ALL = ['account-link', 'my-creds-nav', 'approvals-link', 'tokens-link', 'recordings-link',
+    'sessions-link', 'reports-link', 'admin-link', 'docs-link'];
 
 async function visibleNav(page) {
-    return page.locator('nav a:visible').evaluateAll(as => as.map(a => a.textContent.trim()).filter(t => /^[A-Z][a-z]+$/.test(t)));
+    const ids = await page.locator('#settings-nav a:visible').evaluateAll(as => as.map(a => a.id));
+    return ids.filter(id => ALL.includes(id)).sort();
 }
 
-for (const path of PAGES) {
-    test(`admin sees the full nav on ${path}`, async ({ page }) => {
+test('the home page has no Settings list; the user menu leads to it', async ({ page }) => {
+    await installApi(page, { role: 'admin' });
+    await page.goto('/connections.html');
+    await settle(page);
+    await expect(page.locator('#settings-nav')).toHaveCount(0);
+    await page.locator('#user-menu-btn').click();
+    await page.locator('#settings-item').click();
+    await expect(page.locator('#settings-nav')).toBeVisible();
+    await page.locator('#connections-link').click();
+    await page.waitForURL('**/connections.html');
+});
+
+for (const path of ['/sessions.html', '/recordings.html', '/reports.html', '/admin.html']) {
+    test(`admin sees all of Settings on ${path}`, async ({ page }) => {
         await installApi(page, { role: 'admin' });
         await page.goto(path);
         await settle(page);
         await expect(page.locator('html')).toHaveAttribute('data-role-level', '4');
-        const links = await visibleNav(page);
-        for (const l of ALL) expect(links, `${l} must be in the nav`).toContain(l);
-        // Same order on every page.
-        expect(links.filter(l => ALL.includes(l))).toEqual(ALL);
+        expect(await visibleNav(page)).toEqual([...ALL].sort());
     });
 }
 
-test('a viewer sees no gated links', async ({ page }) => {
-    await installApi(page, { role: 'viewer' });
-    await page.goto('/connections.html');
+const PERSONAL = ['account-link', 'my-creds-nav', 'approvals-link', 'docs-link'];
+for (const [role, links] of [['viewer', PERSONAL], ['operator', [...PERSONAL, 'tokens-link']]]) {
+    test(`${role} sees only what is theirs`, async ({ page }) => {
+        await installApi(page, { role });
+        await page.goto('/approvals.html');
+        await settle(page);
+        expect(await visibleNav(page)).toEqual([...links].sort());
+    });
+}
+
+test('Recordings shows to a user whose own AI made one', async ({ page }) => {
+    await installApi(page, { routes: { 'GET /api/me': {
+        name: 'op@example.com', role: 'operator', groups: [], vault_enabled: true, vault_configured: true, recordings: true
+    } } });
+    await page.goto('/approvals.html');
     await settle(page);
-    await expect(page.locator('html')).toHaveAttribute('data-role-level', '1');
-    const links = await visibleNav(page);
-    for (const gated of ['Sessions', 'Reports', 'Tokens', 'Admin']) expect(links).not.toContain(gated);
-    expect(links).toContain('Connections');
-    expect(links).toContain('Recordings');
+    await page.locator('#recordings-link').click();
+    await expect(page.locator('#rec-own')).toBeVisible();
 });
 
-test('an operator sees Tokens but not Sessions, Reports or Admin', async ({ page }) => {
-    await installApi(page, { role: 'operator' });
-    await page.goto('/recordings.html');
+test('the approvals badge shows only while something waits', async ({ page }) => {
+    let waiting = [];
+    await installApi(page, { routes: { 'GET /api/approvals': () => ({ to_decide: waiting, mine: [] }) } });
+    await page.goto('/connections.html');
     await settle(page);
-    await expect(page.locator('html')).toHaveAttribute('data-role-level', '2');
-    const links = await visibleNav(page);
-    expect(links).toContain('Tokens');
-    for (const gated of ['Sessions', 'Reports', 'Admin']) expect(links).not.toContain(gated);
+    await expect(page.locator('#approvals-badge')).toBeHidden();
+    waiting = [{ id: 'a', status: 'pending' }, { id: 'b', status: 'pending' }];
+    await page.reload();
+    await expect(page.locator('#approvals-badge')).toHaveText('2 approvals waiting');
 });

@@ -24,15 +24,13 @@
         #player-title {
             color: var(--text-muted);
             font-size: var(--fz-sm);
-            text-transform: uppercase;
-            letter-spacing: 0.08em;
         }
         #player-close {
             background: none;
             border: none;
             color: var(--text-muted);
             cursor: pointer;
-            font-family: monospace;
+            font-family: var(--font, system-ui, sans-serif);
             font-size: var(--fz-lg);
             padding: 0 var(--s-2);
             height: var(--ctl-sm);
@@ -118,7 +116,7 @@
                 padding: var(--s-2) var(--s-3);
                 font-size: var(--fz-sm);
             }
-            table th { font-size: var(--fz-xs); letter-spacing: 0.08em; }
+            table th { font-size: var(--fz-xs); }
             table td:last-child { white-space: nowrap; }
             .btn-small { padding: 0 var(--s-1); }
         }
@@ -168,18 +166,7 @@
         <img id="site-logo" src="/logo.svg" alt="">
         <h1>My Bastion</h1>
     </div>
-    <nav>
-        <a href="/connections.html">Connections</a>
-        <a href="/sessions.html" id="sessions-link" data-min-role="poweruser">Sessions</a>
-        <a href="/recordings.html" class="active">Recordings</a>
-        <a href="/reports.html" id="reports-link" data-min-role="poweruser">Reports</a>
-        <a href="/docs.html">Docs</a>
-        <a href="/approvals.html" id="approvals-link">Approvals</a>
-        <a href="/tokens.html" id="tokens-link" data-min-role="operator">Tokens</a>
-        <a href="/admin.html" id="admin-link" data-min-role="admin">Admin</a>
-        <a href="/connections.html#my-credentials" id="my-creds-nav" title="Manage your saved credential variables"><span class="nav-key">&#128273;</span> Credentials</a>
-        <span id="user-menu-wrapper"><a href="#" id="logout-item">Logout</a><span id="user-menu-btn" title="Preferences">&#9881; Settings</span><div id="user-menu"><a class="um-item" href="/account.html">My account</a><div class="um-divider"></div><div class="um-section-label">Theme</div><div id="um-theme-list"></div></div></span>
-    </nav>
+    <script src="/shell.js"></script>
 
     <div id="player-section">
         <div id="player-header">
@@ -197,6 +184,8 @@
         </div>
     </div>
 
+    <h2>Recordings</h2>
+    <p id="rec-own" style="display:none;color:var(--text-muted)">Sessions your own AI client opened. Only admins see other recordings.</p>
     <div style="max-width:1200px;margin-bottom:1em">
         <div class="list-tools">
             <input type="text" id="rec-search" placeholder="Search recordings (user, entry, folder&#8230;)" class="list-search">
@@ -204,7 +193,7 @@
         </div>
     </div>
     <div id="recording-list"></div>
-    <div id="rec-pagination" style="max-width:1200px;margin-top:0.8em;font-family:monospace;font-size:0.9em"></div>
+    <div id="rec-pagination" style="max-width:1200px;margin-top:0.8em;font-family:var(--font, system-ui, sans-serif);font-size:0.9em"></div>
 
     <div id="typescript-section" style="display:none;max-width:1200px;margin-top:2em">
         <h2 style="margin-bottom:0.2em">SSH Typescripts</h2>
@@ -216,19 +205,10 @@
         </p>
         <p id="typescript-path" style="color:var(--text-muted);font-size:0.85em;margin-top:0"></p>
         <div id="typescript-list"></div>
-        <div id="typescript-pagination" style="margin-top:0.8em;font-family:monospace;font-size:0.9em"></div>
+        <div id="typescript-pagination" style="margin-top:0.8em;font-family:var(--font, system-ui, sans-serif);font-size:0.9em"></div>
     </div>
 
     <script>
-        function applyThemeColors(colors){var r=document.documentElement.style;for(var k in colors)r.setProperty('--'+k.replace(/_/g,'-'),colors[k]);var s=document.getElementById('bg-pattern-style');if(!s){s=document.createElement('style');s.id='bg-pattern-style';document.head.appendChild(s)}s.textContent=colors.bg_pattern&&colors.bg_pattern!=='none'?'body{background-image:'+colors.bg_pattern+';background-attachment:fixed}':'';localStorage.setItem('mybastion_theme_colors',JSON.stringify(colors))}
-        var _themePresets={},_adminPreset='aurora';
-        var _themeDescriptions={dark:'Navy & cyan \u2014 the default',light:'Clean white & blue','high-contrast':'Maximum readability',terminal:'Retro green-on-black',nord:'Arctic, muted blues',corporate:'Slate & steel blue',aurora:'Midnight blue with ambient glow',jaguar:'Racing green & gold'};
-        function initTheme(t){if(!t)return;_themePresets=t.presets||{};_adminPreset=t.admin_preset||'aurora';var u=localStorage.getItem('mybastion_theme'),active=u&&_themePresets[u]?u:_adminPreset,colors=(active===_adminPreset)?t.admin_colors:_themePresets[active];if(colors)applyThemeColors(colors);if(t.logo_url){var l=document.getElementById('site-logo');if(l){if(l.src!==t.logo_url&&!l.src.endsWith(t.logo_url))l.src=t.logo_url;l.style.display=''}}var menu=document.getElementById('um-theme-list');if(menu){menu.innerHTML='';Object.keys(_themePresets).forEach(function(name){var item=document.createElement('div');item.className='um-item'+(name===active?' active':'');var sw=document.createElement('span');sw.className='um-swatch';var p=_themePresets[name];sw.style.background='linear-gradient(135deg,'+p.primary+' 50%,'+p.accent+' 50%)';item.appendChild(sw);var info=document.createElement('div');info.className='um-theme-info';var nm=document.createElement('span');nm.className='um-theme-name';nm.textContent=name;info.appendChild(nm);var desc=document.createElement('span');desc.className='um-theme-desc';desc.textContent=_themeDescriptions[name]||'';info.appendChild(desc);item.appendChild(info);item.addEventListener('click',function(){localStorage.setItem('mybastion_theme',name);applyThemeColors(_themePresets[name]);menu.querySelectorAll('.um-item').forEach(function(el){el.classList.remove('active')});item.classList.add('active');document.getElementById('user-menu').style.display='none'});menu.appendChild(item)})}}
-        var _ub=document.getElementById('user-menu-btn');if(_ub)_ub.addEventListener('click',function(e){e.stopPropagation();var m=document.getElementById('user-menu');m.style.display=m.style.display==='block'?'none':'block'});document.addEventListener('click',function(){var m=document.getElementById('user-menu');if(m)m.style.display='none'});
-        fetch('/api/auth/status').then(function(r){return r.json()}).then(function(d){
-            if(d.site_title){document.title=d.site_title+' - Recordings';document.querySelector('h1').textContent=d.site_title;}
-            initTheme(d.theme);
-        });
         var apiKey = sessionStorage.getItem('mybastion_api_key');
 
         // Check auth: either API key or cookie
@@ -236,9 +216,6 @@
         if (apiKey) {
             // A key is never on the page GET, so the server served the anonymous variant.
             document.documentElement.setAttribute('data-role-level', '4');
-            document.getElementById('admin-link').style.display = '';
-            document.getElementById('tokens-link').style.display = '';
-            document.getElementById('reports-link').style.display = '';
         } else {
             fetch('/api/me', { credentials: 'same-origin' })
             .then(function(res) {
@@ -248,27 +225,15 @@
             })
             .then(function(data) {
                 if (!data) return;
-                if (data.role === 'admin') document.getElementById('admin-link').style.display = '';
                 var level = roleLevel[data.role] || 0;
+                if (level < 4) document.getElementById('rec-own').style.display = '';
                 // Reconcile the server-written nav gate (see mybastion.css): the page
                 // GET carried no API key, so key users arrive on the anonymous variant.
                 document.documentElement.setAttribute('data-role-level', String((typeof apiKey !== 'undefined' && apiKey) ? 4 : level));
-                if (level >= 2) document.getElementById('tokens-link').style.display = '';
-                if (level >= 3) {
-                    document.getElementById('reports-link').style.display = '';
-                }
-                if (level < 3) {
-                    document.getElementById('sessions-link').style.display = 'none';
-                }
             })
             .catch(function() {});
         }
 
-        document.getElementById('logout-item').addEventListener('click', function() {
-            sessionStorage.removeItem('mybastion_api_key');
-            fetch('/auth/logout', { credentials: 'same-origin' })
-            .finally(function() { window.location.href = '/'; });
-        });
 
         function apiHeaders() {
             var h = {};

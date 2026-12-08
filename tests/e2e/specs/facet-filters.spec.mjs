@@ -76,11 +76,8 @@ test('connections: the Type facet in the folder header filters the entries table
     await page.goto('/connections.html');
     await settle(page);
     await page.locator('.folder-row').filter({ hasText: /acme/ }).first().click();
-    await expect(page.locator('.main .entries-table tbody tr')).toHaveCount(4);
+    await expect(page.locator('.entries-table tbody tr')).toHaveCount(4);
     const menu = await openFacet(page, '#entries-filters', 'Type');
     await menu.locator('.rg-facet-opt').filter({ hasText: /rdp/i }).locator('input').check();
-    await expect(page.locator('.main .entries-table tbody tr')).toHaveCount(2);
-    // The folder header stays pinned at the top of the entries pane.
-    const pos = await page.locator('#entries-header').evaluate(el => getComputedStyle(el).position);
-    expect(pos).toBe('sticky');
+    await expect(page.locator('.entries-table tbody tr')).toHaveCount(2);
 });

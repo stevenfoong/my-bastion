@@ -335,7 +335,7 @@ user as the main service, so a path it owns just works; `create_typescript_path
 `NAME` and `NAME.timing`.
 
 When typescripts exist, the Recordings page shows a **SSH Typescripts**
-section (poweruser+) listing each one with its name, size, and time. This
+section (admins only) listing each one with its name, size, and time. This
 is **list-only by design**: the text content is never downloadable through
 the web UI (a typescript can contain passwords typed at prompts or secrets
 printed to screen), so a poweruser can confirm a session was recorded

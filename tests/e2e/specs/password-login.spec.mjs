@@ -116,7 +116,7 @@ test('My account turns 2FA on and changes the password', async ({ page }) => {
     await page.goto('/connections.html');
     await settle(page);
     await page.click('#user-menu-btn');
-    await page.click('#user-menu >> text=My account');
+    await page.click('#settings-item');
     await page.waitForURL('**/account.html');
     await expect(page.locator('#welcome')).toBeHidden();
     await page.fill('#start-password', 'pw');
@@ -149,7 +149,7 @@ test('admins give, reset and remove passwords', async ({ page }) => {
         'POST /api/users/cat%40example.com/password': { temporary_password: 'temp-for-cat' },
         'DELETE /api/users/ann%40example.com/2fa': { ok: true }
     } });
-    await page.goto('/admin.html');
+    await page.goto('/admin.html#users');
     await settle(page);
     const rows = page.locator('#users-body tr');
     await expect(rows.nth(0)).toContainText('yes, with 2FA');

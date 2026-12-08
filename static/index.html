@@ -6,7 +6,7 @@
     <title>My Bastion</title>
     <link rel="stylesheet" href="/mybastion.css">
     <style>
-        body { display: flex; flex-direction: column; align-items: center; }
+        body { display: flex; flex-direction: column; align-items: center; padding-top: 12vh; }
         .login-container { max-width: 380px; width: 100%; margin: var(--s-4) 0; }
         #sso-section { display: none; margin-bottom: var(--s-4); }
         #sso-btn {
@@ -226,8 +226,8 @@
         });
 
         function applyThemeColors(colors){var r=document.documentElement.style;for(var k in colors)r.setProperty('--'+k.replace(/_/g,'-'),colors[k]);var s=document.getElementById('bg-pattern-style');if(!s){s=document.createElement('style');s.id='bg-pattern-style';document.head.appendChild(s)}s.textContent=colors.bg_pattern&&colors.bg_pattern!=='none'?'body{background-image:'+colors.bg_pattern+';background-attachment:fixed}':'';localStorage.setItem('mybastion_theme_colors',JSON.stringify(colors))}
-        var _themePresets={},_adminPreset='aurora';
-        function initTheme(t){if(!t)return;_themePresets=t.presets||{};_adminPreset=t.admin_preset||'aurora';var u=localStorage.getItem('mybastion_theme'),active=u&&_themePresets[u]?u:_adminPreset,colors=(active===_adminPreset)?t.admin_colors:_themePresets[active];if(colors)applyThemeColors(colors);if(t.logo_url){var l=document.getElementById('site-logo');if(l){if(l.src!==t.logo_url&&!l.src.endsWith(t.logo_url))l.src=t.logo_url;l.style.display=''}}}
+        var _themePresets={},_adminPreset='light';
+        function initTheme(t){if(!t)return;_themePresets=t.presets||{};_adminPreset=t.admin_preset||'light';var u=localStorage.getItem('mybastion_theme'),active=u&&_themePresets[u]?u:_adminPreset,colors=(active===_adminPreset)?t.admin_colors:_themePresets[active];if(colors)applyThemeColors(colors);if(t.logo_url){var l=document.getElementById('site-logo');if(l){if(l.src!==t.logo_url&&!l.src.endsWith(t.logo_url))l.src=t.logo_url;l.style.display=''}}}
 
         var loginForm = document.getElementById('login-form');
         var apiKeyToggle = document.getElementById('api-key-toggle');
