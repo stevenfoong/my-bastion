@@ -84,6 +84,9 @@ On `/mcp` the caller is `user:<email> via ai:<client>`:
 - People see and revoke their grants under **My Tokens → My AI access**;
   admins see everyone's on the Admin page. Consents, revocations and client
   decisions are in the policy audit log.
+- People can play the recordings of desktop sessions their own AI opened
+  (**Settings → Recordings**). All other recordings, those of AI agent keys
+  included, are for admins.
 
 ## Folder AI mode
 

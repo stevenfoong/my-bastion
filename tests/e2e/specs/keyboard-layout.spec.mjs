@@ -1,5 +1,5 @@
 // Changed for My Bastion (2026). Derived from sol1/rustguac, Apache-2.0; see NOTICE.
-// #318: "My keyboard layout" in Settings is remembered per browser and sent
+// #318: "Keyboard layout" in the user menu is remembered per browser and sent
 // with each connect, so the server can use it for an RDP or desktop entry
 // that leaves its layout at the server default. Not set sends nothing.
 import { test, expect } from '@playwright/test';
@@ -7,13 +7,13 @@ import { installApi, settle } from '../lib/api.mjs';
 
 async function connectDc01(page) {
     const acme = page.locator('.folder-row').filter({ hasText: /acme/ }).first();
-    await acme.click();
+    if (await acme.locator('xpath=ancestor::li[1][contains(@class, "selected")]').count() === 0) await acme.click();
     const dc01 = page.locator('.entries-table tbody tr').filter({ hasText: 'dc01' });
     await expect(dc01).toHaveCount(1);
     await dc01.locator('button', { hasText: /^Connect/ }).first().click();
 }
 
-test('the keyboard layout chosen in Settings goes with each connect', async ({ page, context }) => {
+test('the keyboard layout chosen in the user menu goes with each connect', async ({ page, context }) => {
     const api = await installApi(page);
     await page.goto('/connections.html');
     await settle(page);
@@ -25,8 +25,9 @@ test('the keyboard layout chosen in Settings goes with each connect', async ({ p
     expect(connect.body.keyboard_layout).toBeUndefined();
     for (const p of context.pages()) if (p !== page) await p.close();
 
-    // Choose German (Swiss) in the Settings menu; the menu stays open while choosing.
+    // Choose German (Swiss) in the user menu; the menu stays open while choosing.
     await page.locator('#user-menu-btn').click();
+    await page.locator('#user-menu summary', { hasText: 'Keyboard layout' }).click();
     const sel = page.locator('#um-kb-layout');
     await expect(sel).toBeVisible();
     expect(await sel.locator('option').count(), 'every guacd layout plus Not set').toBe(24);

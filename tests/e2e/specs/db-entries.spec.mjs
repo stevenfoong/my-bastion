@@ -3,6 +3,7 @@
 import { test, expect } from '@playwright/test';
 import { installApi, settle, folder, entry } from '../lib/api.mjs';
 
+// The only folder there is opens by itself.
 function dbFolders() {
     return [folder('data', {
         entries: [
@@ -25,7 +26,6 @@ test('a database entry gets a DB token button that shows the psql command', asyn
     });
     await page.goto('/connections.html');
     await settle(page);
-    await page.locator('.folder-row').filter({ hasText: /data/ }).first().click();
     const row = page.locator('tr', { has: page.locator('[data-dbtoken="pg"]') });
     await expect(row.locator('[data-connect]')).toHaveCount(0);
     await expect(page.locator('[data-connect="web01"]')).toHaveCount(1);
@@ -48,7 +48,6 @@ test('a refused DB token shows the reason', async ({ page }) => {
     });
     await page.goto('/connections.html');
     await settle(page);
-    await page.locator('.folder-row').filter({ hasText: /data/ }).first().click();
     await page.locator('[data-dbtoken="pg"]').click();
     await expect(page.locator('body')).toContainText("denied by policy 'no db for contractors'");
     await expect(page.locator('#dbtoken-value')).toHaveCount(0);
@@ -58,7 +57,6 @@ test('admins create a PostgreSQL entry with its database', async ({ page }) => {
     const api = await installApi(page, { folders: dbFolders() });
     await page.goto('/connections.html');
     await settle(page);
-    await page.locator('.folder-row').filter({ hasText: /data/ }).first().click();
     await page.locator('#btn-new-entry').click();
     await page.locator('#em-name').fill('reports');
     await page.locator('#em-type').selectOption('postgres');
@@ -87,7 +85,6 @@ test('a MySQL entry shows the mysql command', async ({ page }) => {
     });
     await page.goto('/connections.html');
     await settle(page);
-    await page.locator('.folder-row').filter({ hasText: /data/ }).first().click();
     await page.locator('[data-dbtoken="my"]').click();
     await expect(page.locator('#dbtoken-value')).toHaveText('mbdb_xyz');
     await expect(page.locator('#dbtoken-psql')).toHaveText(
@@ -99,7 +96,6 @@ test('admins create a MySQL entry; the port follows the type', async ({ page }) 
     const api = await installApi(page, { folders: dbFolders() });
     await page.goto('/connections.html');
     await settle(page);
-    await page.locator('.folder-row').filter({ hasText: /data/ }).first().click();
     await page.locator('#btn-new-entry').click();
     await page.locator('#em-name').fill('shop');
     await page.locator('#em-type').selectOption('mysql');

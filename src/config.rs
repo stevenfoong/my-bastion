@@ -962,19 +962,19 @@ pub fn builtin_presets() -> Vec<(&'static str, ThemeColors)> {
             ThemeColors {
                 primary: "#2563eb".into(),
                 primary_hover: "#1d4ed8".into(),
-                accent: "#0d9488".into(),
-                accent_hover: "#0f766e".into(),
-                bg: "#f8fafc".into(),
+                accent: "#2563eb".into(),
+                accent_hover: "#1d4ed8".into(),
+                bg: "#f4f6f9".into(),
                 surface: "#fff".into(),
                 input: "#f1f5f9".into(),
                 text: "#1e293b".into(),
-                text_muted: "#64748b".into(),
+                text_muted: "#56637a".into(),
                 border: "#e2e8f0".into(),
-                text_dim: "#94a3b8".into(),
+                text_dim: "#7b8794".into(),
                 text_on_primary: "#fff".into(),
                 btn_disabled: "#cbd5e1".into(),
                 status_pending: "#d97706".into(),
-                status_active: "#0d9488".into(),
+                status_active: "#15803d".into(),
                 status_completed: "#94a3b8".into(),
                 status_error: "#dc2626".into(),
                 status_expired: "#cbd5e1".into(),
@@ -1214,7 +1214,7 @@ pub fn builtin_presets() -> Vec<(&'static str, ThemeColors)> {
 
 #[derive(Debug, Default, Deserialize, Serialize, Clone)]
 pub struct ThemeConfig {
-    /// Built-in preset name: aurora (default), dark, light, high-contrast,
+    /// Built-in preset name: light (default), aurora, dark, high-contrast,
     /// terminal, nord, corporate, jaguar.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub preset: Option<String>,
@@ -1302,11 +1302,11 @@ impl ThemeConfig {
 
     /// Same as [`resolve`], but the preset name is looked up in the supplied
     /// theme set (built-in + disk-loaded). When the `[theme]` config block is
-    /// missing or its `preset` field is unset, falls back to `"aurora"`. If
+    /// missing or its `preset` field is unset, falls back to `"light"`. If
     /// the requested preset is not in the set, the first theme in the set is
     /// used (matches the previous behaviour of `resolve` with `builtin_presets`).
     pub fn resolve_with(&self, themes: &[(String, ThemeColors)]) -> (String, ThemeColors) {
-        let preset_name = self.preset.as_deref().unwrap_or("aurora");
+        let preset_name = self.preset.as_deref().unwrap_or("light");
         let mut colors = themes
             .iter()
             .find(|(name, _)| name == preset_name)
@@ -1803,24 +1803,24 @@ mod tests {
     fn test_theme_resolve_default_preset() {
         let cfg: ThemeConfig = toml::from_str("").unwrap();
         let (name, colors) = cfg.resolve();
-        assert_eq!(name, "aurora");
+        assert_eq!(name, "light");
         assert!(!colors.primary.is_empty());
     }
 
     #[test]
-    fn test_theme_resolve_from_default_struct_is_aurora() {
+    fn test_theme_resolve_from_default_struct_is_light() {
         // When mybastion.toml has no [theme] section at all, main.rs resolves
-        // via ThemeConfig::default(). This must produce aurora, not dark or
+        // via ThemeConfig::default(). This must produce light, not dark or
         // whatever happens to be first in builtin_presets().
         let (name, colors) = ThemeConfig::default().resolve();
-        assert_eq!(name, "aurora");
-        let aurora = builtin_presets()
+        assert_eq!(name, "light");
+        let light = builtin_presets()
             .into_iter()
-            .find(|(n, _)| *n == "aurora")
+            .find(|(n, _)| *n == "light")
             .map(|(_, c)| c)
-            .expect("aurora preset should exist");
-        assert_eq!(colors.primary, aurora.primary);
-        assert_eq!(colors.bg, aurora.bg);
+            .expect("light preset should exist");
+        assert_eq!(colors.primary, light.primary);
+        assert_eq!(colors.bg, light.bg);
     }
 
     #[test]
@@ -2210,12 +2210,12 @@ mod tests {
                 primary_color = "#003366"
                 accent_color = "#FF6600"
             "##,
-            // Overrides without a preset (the implicit-aurora case).
+            // Overrides without a preset (the implicit-light case).
             r##"
                 primary_color = "#abcdef"
                 bg_color = "#102030"
             "##,
-            // Empty section — same as no [theme] block: defaults to aurora.
+            // Empty section — same as no [theme] block: defaults to light.
             "",
             // Typo'd preset name: falls back to the first built-in (dark).
             r##"preset = "this-does-not-exist""##,

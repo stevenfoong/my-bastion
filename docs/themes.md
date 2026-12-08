@@ -8,13 +8,13 @@ new theme as a `.toml` file.
 
 ## Quick choices
 
-- **Just want a different look?** Pick from the gear menu in the top right
-  of any page. Your choice is stored per-browser (localStorage), so it
+- **Just want a different look?** Click your name in the top right of any
+  page, then **Theme**. Your choice is stored per-browser (localStorage), so it
   follows you across sessions on that machine but doesn't affect anyone
   else.
 - **Want to set the default for the whole deployment?** Add a `[theme]`
   block to `mybastion.toml` (see below). Individual users can still override
-  via the gear menu.
+  there.
 - **Want a custom palette or your org's brand colours?** Drop a `.toml`
   file into the themes directory. No recompile, no PR to the project.
 
@@ -22,11 +22,11 @@ new theme as a `.toml` file.
 
 | Name | Description |
 |------|-------------|
-| `aurora` | Default. Cool blues with a soft radial gradient backdrop. |
+| `light` | Default. Clean white and blue. |
+| `aurora` | Cool blues with a soft radial gradient backdrop. |
 | `dark` | Classic dark mode (red primary, teal accent). |
-| `light` | Bright neutral. |
 | `high-contrast` | Maximum legibility, accessibility-friendly. |
-| `terminal` | Monospaced green-on-black aesthetic. |
+| `terminal` | Green on black. |
 | `nord` | Cool greys + cyan, based on the Nord palette. |
 | `corporate` | Muted business blues. |
 | `jaguar` | Deep emerald + indigo. |
@@ -41,13 +41,15 @@ users and lets you override individual colours on top of that preset.
 
 ```toml
 [theme]
-preset = "aurora"            # base preset; defaults to "aurora" if omitted
+preset = "light"             # base preset; defaults to "light" if omitted
 logo_url = "/logo.png"       # optional, replaces the mybastion logo
 primary_color = "#003366"    # any of the per-field overrides below
 ```
 
 When `[theme]` is absent entirely the default is the same as
-`preset = "aurora"` with no overrides.
+`preset = "light"` with no overrides. (Up to 2.0.2 the default was `aurora`:
+a `[theme]` block with colours but no `preset` was made for that one, so add
+`preset = "aurora"` to it.)
 
 ### Per-field overrides
 

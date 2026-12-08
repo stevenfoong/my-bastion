@@ -29,8 +29,6 @@
             font-weight: bold;
             margin-bottom: var(--s-3);
             font-size: var(--fz-sm);
-            text-transform: uppercase;
-            letter-spacing: 0.12em;
         }
         .panel table { width: 100%; margin-top: 0; border: none; }
         .panel th, .panel td {
@@ -55,7 +53,7 @@
                 padding: var(--s-2) var(--s-3);
                 font-size: var(--fz-sm);
             }
-            #history-table th, #recordings-table th, table.list th { font-size: var(--fz-xs); letter-spacing: 0.08em; }
+            #history-table th, #recordings-table th, table.list th { font-size: var(--fz-xs); }
             #history-table td:last-child, #recordings-table td:last-child { white-space: nowrap; }
             .btn-small { padding: 0 var(--s-1); }
         }
@@ -68,19 +66,9 @@
         <img id="site-logo" src="/logo.svg" alt="">
         <h1>My Bastion</h1>
     </div>
-    <nav>
-        <a href="/connections.html">Connections</a>
-        <a href="/sessions.html" id="sessions-link" data-min-role="poweruser">Sessions</a>
-        <a href="/recordings.html">Recordings</a>
-        <a href="/reports.html" class="active" id="reports-link" data-min-role="poweruser">Reports</a>
-        <a href="/docs.html">Docs</a>
-        <a href="/approvals.html" id="approvals-link">Approvals</a>
-        <a href="/tokens.html" id="tokens-link" data-min-role="operator">Tokens</a>
-        <a href="/admin.html" id="admin-link" data-min-role="admin">Admin</a>
-        <a href="/connections.html#my-credentials" id="my-creds-nav" title="Manage your saved credential variables"><span class="nav-key">&#128273;</span> Credentials</a>
-        <span id="user-menu-wrapper"><a href="#" id="logout-item">Logout</a><span id="user-menu-btn" title="Preferences">&#9881; Settings</span><div id="user-menu"><a class="um-item" href="/account.html">My account</a><div class="um-divider"></div><div class="um-section-label">Theme</div><div id="um-theme-list"></div></div></span>
-    </nav>
+    <script src="/shell.js"></script>
 
+    <h2>Reports</h2>
     <div class="summary-cards" id="summary-cards">
         <div class="summary-card">
             <div class="card-label">Total Sessions</div>
@@ -154,15 +142,6 @@
     </div>
 
     <script>
-        function applyThemeColors(colors){var r=document.documentElement.style;for(var k in colors)r.setProperty('--'+k.replace(/_/g,'-'),colors[k]);var s=document.getElementById('bg-pattern-style');if(!s){s=document.createElement('style');s.id='bg-pattern-style';document.head.appendChild(s)}s.textContent=colors.bg_pattern&&colors.bg_pattern!=='none'?'body{background-image:'+colors.bg_pattern+';background-attachment:fixed}':'';localStorage.setItem('mybastion_theme_colors',JSON.stringify(colors))}
-        var _themePresets={},_adminPreset='aurora';
-        var _themeDescriptions={dark:'Navy & cyan \u2014 the default',light:'Clean white & blue','high-contrast':'Maximum readability',terminal:'Retro green-on-black',nord:'Arctic, muted blues',corporate:'Slate & steel blue',aurora:'Midnight blue with ambient glow',jaguar:'Racing green & gold'};
-        function initTheme(t){if(!t)return;_themePresets=t.presets||{};_adminPreset=t.admin_preset||'aurora';var u=localStorage.getItem('mybastion_theme'),active=u&&_themePresets[u]?u:_adminPreset,colors=(active===_adminPreset)?t.admin_colors:_themePresets[active];if(colors)applyThemeColors(colors);if(t.logo_url){var l=document.getElementById('site-logo');if(l){if(l.src!==t.logo_url&&!l.src.endsWith(t.logo_url))l.src=t.logo_url;l.style.display=''}}var menu=document.getElementById('um-theme-list');if(menu){menu.innerHTML='';Object.keys(_themePresets).forEach(function(name){var item=document.createElement('div');item.className='um-item'+(name===active?' active':'');var sw=document.createElement('span');sw.className='um-swatch';var p=_themePresets[name];sw.style.background='linear-gradient(135deg,'+p.primary+' 50%,'+p.accent+' 50%)';item.appendChild(sw);var info=document.createElement('div');info.className='um-theme-info';var nm=document.createElement('span');nm.className='um-theme-name';nm.textContent=name;info.appendChild(nm);var desc=document.createElement('span');desc.className='um-theme-desc';desc.textContent=_themeDescriptions[name]||'';info.appendChild(desc);item.appendChild(info);item.addEventListener('click',function(){localStorage.setItem('mybastion_theme',name);applyThemeColors(_themePresets[name]);menu.querySelectorAll('.um-item').forEach(function(el){el.classList.remove('active')});item.classList.add('active');document.getElementById('user-menu').style.display='none'});menu.appendChild(item)})}}
-        var _ub=document.getElementById('user-menu-btn');if(_ub)_ub.addEventListener('click',function(e){e.stopPropagation();var m=document.getElementById('user-menu');m.style.display=m.style.display==='block'?'none':'block'});document.addEventListener('click',function(){var m=document.getElementById('user-menu');if(m)m.style.display='none'});
-        fetch('/api/auth/status').then(function(r){return r.json()}).then(function(d){
-            if(d.site_title){document.title=d.site_title+' - Reports';document.querySelector('h1').textContent=d.site_title;}
-            initTheme(d.theme);
-        });
         var apiKey = sessionStorage.getItem('mybastion_api_key');
 
         // Check auth: either API key or cookie
@@ -170,8 +149,6 @@
         if (apiKey) {
             // A key is never on the page GET, so the server served the anonymous variant.
             document.documentElement.setAttribute('data-role-level', '4');
-            document.getElementById('admin-link').style.display = '';
-            document.getElementById('tokens-link').style.display = '';
         } else {
             fetch('/api/me', { credentials: 'same-origin' })
             .then(function(res) {
@@ -181,24 +158,14 @@
             })
             .then(function(data) {
                 if (!data) return;
-                if (data.role === 'admin') document.getElementById('admin-link').style.display = '';
                 var level = roleLevel[data.role] || 0;
                 // Reconcile the server-written nav gate (see mybastion.css): the page
                 // GET carried no API key, so key users arrive on the anonymous variant.
                 document.documentElement.setAttribute('data-role-level', String((typeof apiKey !== 'undefined' && apiKey) ? 4 : level));
-                if (level >= 2) document.getElementById('tokens-link').style.display = '';
-                if (level < 3) {
-                    document.getElementById('sessions-link').style.display = 'none';
-                }
             })
             .catch(function() {});
         }
 
-        document.getElementById('logout-item').addEventListener('click', function() {
-            sessionStorage.removeItem('mybastion_api_key');
-            fetch('/auth/logout', { credentials: 'same-origin' })
-            .finally(function() { window.location.href = '/'; });
-        });
 
         function apiHeaders() {
             var h = {};
@@ -345,7 +312,7 @@
             var html = '';
             sessions.forEach(function(s) {
                 var recLink = '';
-                if (s.recording_file) {
+                if (s.recording_file && document.documentElement.getAttribute('data-role-level') === '4') {
                     recLink = '<a class="btn-small" href="/recordings.html" title="' + escapeHtml(s.recording_file) + '">recording</a>';
                 }
                 html += '<tr>' +

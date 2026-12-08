@@ -123,7 +123,9 @@ a phase. Status:
 - `src/guacd.rs`, `src/protocol.rs`, `src/websocket.rs` — guacd handshake,
   wire format, WebSocket <-> guacd bridge with recording tee
 - `src/browser.rs`, `src/vdi/`, `src/pve.rs` — web, VDI, Proxmox sessions
-- `static/` — web UI; `static/guac/` is the Apache Guacamole JS client
+- `static/` — web UI; `shell.js` builds the header, user menu, approvals
+  badge and (off the Connections page) the Settings list; `admin.html` shows
+  one section at a time by hash (`#policies`); `static/guac/` is the Apache Guacamole JS client
 - `install.sh` (Debian 13 from source), `install-release.sh` (tarball),
   `install-docker.sh` (asks, writes `.env` and the `MYBASTION_DATA` folders for
   the image's fixed uid 996, starts Compose),

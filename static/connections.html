@@ -11,125 +11,95 @@
            system lives in /mybastion.css.
            ============================================================ */
 
-        /* Two-column connections layout */
-        .layout { display: flex; gap: var(--s-5); align-items: flex-start; }
-        .sidebar {
-            min-width: 280px; max-width: 340px; flex-shrink: 0;
-            border-right: 1px solid var(--border);
-            padding-right: var(--s-4);
+        /* Recent: names only, the open ones first */
+        .home { max-width: 1280px; width: 100%; margin: 0 auto; }
+        .home-head { display: flex; align-items: center; gap: var(--s-3); margin: var(--s-5) 0 var(--s-2); min-height: var(--ctl-sm); }
+        .home-head h2 { margin: 0; }
+        #recent-list { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--s-3); }
+        @media (max-width: 1000px) { #recent-list { grid-template-columns: repeat(auto-fill, minmax(min(100%, 240px), 1fr)); } }
+        .recent-item {
+            display: flex; align-items: center;
+            min-width: 0; box-sizing: border-box;
+            background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius);
+            box-shadow: var(--shadow);
         }
-        .main { flex: 1; min-width: 0; padding: 0 var(--s-5); }
+        .recent-item:hover { border-color: var(--accent); }
+        .recent-open {
+            flex: 1; min-width: 0; height: 48px; justify-content: flex-start; gap: var(--s-2);
+            background: transparent; border: 0; color: var(--text); font-size: var(--fz-md); font-weight: 500;
+        }
+        .recent-open:hover { background: transparent; color: var(--accent); }
+        .recent-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+        .recent-state { margin-left: auto; flex: none; color: var(--status-active); font-size: var(--fz-xs); font-weight: 600; }
+        .recent-state::before { content: "\25CF\00A0"; }
+        #recent-more { margin-top: var(--s-2); }
 
-        /* Compact "open in new window" companion to the Connect button — a small
-           icon, not a full-size button */
-        .btn-connect-win {
-            margin-left: var(--s-1);
-            min-width: 0; width: auto; flex: none;
-            padding: 0 var(--s-1);
-            font-size: var(--fz-md); line-height: 1;
-            vertical-align: middle;
+        /* The tree: a folder opens in place, its subfolders first and then
+           its connections (#entries-panel, moved under the open folder). */
+        .tree {
+            background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius);
+            box-shadow: var(--shadow);
         }
-        /* Keep Connect + its icon sibling on one line, same centerline */
-        .connect-cell { white-space: nowrap; }
-        .connect-cell .btn-connect { vertical-align: middle; }
-
-        .sidebar-header {
-            display: flex; align-items: center; gap: var(--s-2);
-            margin-bottom: var(--s-3); padding-bottom: var(--s-2);
-            border-bottom: 1px solid var(--border);
-        }
-        .sidebar-header strong {
-            flex: 1; text-transform: uppercase; letter-spacing: 0.14em;
-            font-size: var(--fz-sm); color: var(--text-muted); font-weight: normal;
-        }
-
-        /* Folder tree */
-        .folder-list { list-style: none; padding: 0; margin: 0; }
-        .folder-list ul { list-style: none; padding: 0; margin: 0; }
-        .folder-list li { cursor: pointer; margin-bottom: 1px; }
-        .folder-list li:hover > .folder-row { background: var(--surface); color: var(--text); }
-        .folder-list li.selected > .folder-row { background: var(--input); color: var(--text); border-left-color: var(--accent); }
+        .folder-list, .folder-list ul { list-style: none; padding: 0; margin: 0; }
+        .folder-list > li + li { border-top: 1px solid var(--border); }
         .folder-row {
             display: flex; align-items: center; gap: var(--s-2);
-            padding: var(--s-2) var(--s-2) var(--s-2) var(--s-1);
-            border-left: 3px solid transparent;
-            min-height: var(--ctl-md);
-            font-size: var(--fz-md);
-            transition: background .1s;
+            min-height: 44px; padding: 0 var(--s-4) 0 var(--s-2); box-sizing: border-box;
+            cursor: pointer; border-radius: var(--radius);
         }
-        .tree-chevron {
-            display: inline-flex; align-items: center; justify-content: center;
-            width: 32px; height: 32px; flex-shrink: 0;
-            color: var(--accent); user-select: none;
-            font-size: 20px; font-weight: bold;
-            border-radius: var(--radius); cursor: pointer;
-            transition: background .1s, color .1s;
-        }
-        .tree-chevron:hover { color: var(--primary); background: var(--input); }
-        .tree-chevron.expanded { color: var(--primary); }
-        .tree-children {
-            padding-left: var(--s-4) !important;
-            margin-left: 15px !important;
-            border-left: 1px dashed var(--border);
-        }
-
-        .folder-row-main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 1px; line-height: 1.3; }
+        .folder-row:hover { background: var(--input); }
+        .tree-chevron { width: 20px; flex: none; text-align: center; color: var(--text-dim); font-size: 10px; user-select: none; }
+        .tree-children { margin-left: var(--s-5) !important; }
+        .folder-row-main { flex: 1; min-width: 0; display: flex; align-items: baseline; gap: var(--s-3); }
         .folder-name-row { display: flex; align-items: center; gap: var(--s-2); min-width: 0; }
-        .folder-name-row > span:first-child {
-            flex: 1 1 auto; min-width: 0;
-            white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
-            font-size: var(--fz-md);
-        }
-        .folder-scope {
-            flex-shrink: 0;
-            display: inline-flex; align-items: center; justify-content: center;
-            width: 24px; height: 24px;
-            font-size: 20px; color: var(--accent);
-            line-height: 1; cursor: help;
-        }
-        .folder-scope::before { display: block; }
-        .folder-scope[data-scope="shared"]::before { content: "\2295"; }
-        .folder-scope[data-scope="instance"]::before { content: "\25A3"; }
-        .folder-list li.selected > .folder-row .folder-scope { color: var(--accent); }
-        .folder-count { font-size: var(--fz-xs); color: var(--text-dim); letter-spacing: 0.02em; }
-        .folder-count::before { content: "\203A  "; color: var(--border); }
-        .folder-desc {
-            font-size: var(--fz-xs); color: var(--text-dim);
-            white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
-        }
+        .folder-name { font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+        .folder-list li.selected > .folder-row .folder-name { font-weight: 600; color: var(--accent); }
+        .folder-count { color: var(--text-dim); font-size: var(--fz-xs); }
+        .folder-scope { color: var(--text-dim); font-size: var(--fz-xs); white-space: nowrap; }
+        .folder-scope[data-scope="instance"]::before { content: "this server only"; }
+        .folder-desc { color: var(--text-dim); font-size: var(--fz-sm); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
-        /* Entries table */
-        .entries-table { border-collapse: collapse; width: 100%; margin-top: var(--s-3); border: 1px solid var(--border); }
-        .entries-table th, .entries-table td {
-            text-align: left;
-            padding: var(--s-3) var(--s-4);
-            border-bottom: 1px solid var(--border);
-            font-size: var(--fz-md);
-            vertical-align: middle;
+        /* Connections of the open folder */
+        #entries-panel { margin-left: var(--s-5); padding: 0 var(--s-3) var(--s-3) var(--s-1); }
+        .folder-actions { display: none; } /* the folder's row already names it */
+        .entries-table { margin-top: 0; background: transparent; box-shadow: none; }
+        .entries-table th { padding: var(--s-1) var(--s-3); }
+        .entries-table td { padding: 6px var(--s-3); overflow-wrap: anywhere; }
+        .entries-table td.actions-cell, .entries-table td.connect-cell { text-align: right; white-space: nowrap; overflow-wrap: normal; }
+        .entries-table .actions-cell { width: 1%; padding-left: 0; }
+        .entries-table .btn-connect {
+            min-width: 88px; height: 30px;
+            background: transparent; border: 1px solid var(--border); color: var(--accent); font-size: var(--fz-sm); font-weight: 500;
         }
-        .entries-table th {
-            color: var(--text-muted); font-size: var(--fz-sm); font-weight: normal;
-            text-transform: uppercase; letter-spacing: 0.12em;
-            background: var(--surface); line-height: 1.6;
-        }
-        .entries-table tbody tr:nth-child(even) { background: rgba(255,255,255,0.02); }
-        .entries-table tbody tr:hover { background: var(--surface); }
-        .entries-table tbody tr:last-child td { border-bottom: none; }
-        .entries-table td:last-child { text-align: right; white-space: nowrap; }
+        .entries-table tr:hover .btn-connect, .entries-table .btn-connect:focus-visible { border-color: var(--accent); }
+        .entries-table .btn-connect:hover { background: var(--accent); color: var(--text-on-primary); }
+        .entries-table .btn-connect-win { min-width: 0; width: 30px; padding: 0; margin-left: var(--s-1); }
 
-        .entries-table .actions-cell { white-space: nowrap; text-align: right; }
-        /* Long names wrap inside their cell instead of widening the table past
-           the page: a dotted FQDN like db01.prod.example.internal has no
-           natural break point, so at any width a long enough one overran it
-           whatever the padding (#252). Buttons stay on one line. */
-        .entries-table td { overflow-wrap: anywhere; }
-        .entries-table td.connect-cell, .entries-table td.actions-cell { overflow-wrap: normal; }
-        .entries-table .actions-cell .btn-small { margin-left: var(--s-1); }
+        /* "..." menus: what is seldom needed */
+        .more { position: relative; display: inline-block; }
+        .more > summary {
+            list-style: none; cursor: pointer; width: 30px; height: 30px; line-height: 28px;
+            text-align: center; border-radius: 6px; color: var(--text-muted); font-size: 18px; user-select: none;
+        }
+        .more > summary::-webkit-details-marker { display: none; }
+        .more > summary:hover, .more[open] > summary { background: var(--input); color: var(--text); }
+        .more-list {
+            position: absolute; right: 0; top: 100%; z-index: 40; min-width: 160px; padding: var(--s-1) 0;
+            background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); box-shadow: var(--shadow-pop);
+        }
+        .more-list button {
+            display: flex; justify-content: flex-start; width: 100%; height: 34px; margin: 0; padding: 0 var(--s-3);
+            background: transparent; border: 0; border-radius: 0; color: var(--text); font-size: var(--fz-sm); font-weight: normal;
+        }
+        .more-list button:hover { background: var(--input); color: var(--text); }
+        .more-list button.danger { color: var(--status-error); }
 
         /* Bulk selection (admins). */
         .entries-table .sel-cell { width: 2em; text-align: center; padding-right: 0; }
         .entries-table .sel-cell input { width: auto; margin: 0; cursor: pointer; }
-        .entries-table tbody tr.selected { background: var(--surface); }
+        .entries-table tbody .sel-cell input:not(:checked) { opacity: 0.35; }
+        .entries-table tbody tr:hover .sel-cell input { opacity: 1; }
+        .entries-table tbody tr.selected { background: var(--input); }
         #bulk-bar {
             position: sticky; bottom: 0; z-index: 2;
             display: none; align-items: center; gap: var(--s-2);
@@ -144,7 +114,7 @@
         }
         .bulk-folder-list label {
             display: flex; align-items: center; gap: 0.5em; margin: 0;
-            padding: 0.3em 0.6em; cursor: pointer; text-transform: none; letter-spacing: 0;
+            padding: 0.3em 0.6em; cursor: pointer;
         }
         .bulk-folder-list label:hover { background: var(--surface); }
         .bulk-folder-list input { width: auto; margin: 0; }
@@ -152,64 +122,13 @@
         .bulk-folder-list .bulk-current { color: var(--text-dim); }
         .bulk-preview { margin-top: var(--s-3); font-size: var(--fz-sm); line-height: 1.5; }
         .bulk-preview .bulk-warn { color: var(--status-pending); }
-        .bulk-conflict label { display: flex; align-items: center; gap: 0.5em; text-transform: none; letter-spacing: 0; cursor: pointer; }
+        .bulk-conflict label { display: flex; align-items: center; gap: 0.5em; cursor: pointer; }
         .bulk-conflict input { width: auto; margin: 0; }
         .bulk-results ul { margin: var(--s-2) 0 0 0; padding-left: 1.2em; font-size: var(--fz-sm); max-height: 30vh; overflow-y: auto; }
         .bulk-results .bulk-bad { color: var(--primary); }
         #bulk-confirm.bulk-danger { color: var(--status-error); border-color: var(--status-error); }
         #bulk-confirm.bulk-danger:hover:not(:disabled) { color: var(--bg); background: var(--status-error); }
 
-        /* Folder action bar */
-        .folder-actions {
-            display: flex; align-items: flex-start; gap: var(--s-3);
-            padding-bottom: var(--s-2);
-            border-bottom: 1px solid var(--border);
-            flex-wrap: wrap;
-        }
-        .folder-actions strong {
-            font-size: var(--fz-xl); color: var(--text);
-            font-weight: bold; letter-spacing: 0.02em; line-height: 1.2;
-        }
-        .folder-actions-btns {
-            display: flex; align-items: center; gap: var(--s-2);
-            flex-wrap: wrap; flex-shrink: 0; margin-left: auto;
-        }
-        .entries-heading {
-            flex: 1 1 auto; min-width: 0;
-            display: flex; flex-direction: column; gap: 2px;
-        }
-        .entries-title-row {
-            display: flex; align-items: baseline; gap: var(--s-3);
-            flex-wrap: wrap; min-width: 0;
-        }
-        .entries-key { color: var(--text-dim); font-size: var(--fz-xs); letter-spacing: 0.04em; }
-        .entries-key:empty { display: none; }
-        .folder-desc.folder-key { letter-spacing: 0.04em; }
-        .folder-actions .desc {
-            color: var(--text-muted); font-size: var(--fz-sm); font-style: italic; min-width: 0;
-        }
-
-        /* Narrow desktops (a 1710px-wide MacBook display, 1600px monitors):
-           the 18px monospace table plus three padded action cells overran
-           the main column by ~300px, with "delete" cut off at the right.
-           Tighten the chrome rather than hide columns: smaller side
-           padding and sidebar, 16px cells with less padding, a narrower
-           Connect button. Everything then fits with ~250px to spare. */
-        @media (max-width: 1800px) {
-            /* page padding at this width lives in mybastion.css, shared by
-               every page, so switching tabs does not shift the gutter */
-            .layout { gap: var(--s-4); }
-            .sidebar { min-width: 240px; max-width: 280px; padding-right: var(--s-3); }
-            .entries-table th, .entries-table td {
-                padding: var(--s-2) var(--s-3);
-                font-size: var(--fz-sm);
-            }
-            .entries-table th { font-size: var(--fz-xs); letter-spacing: 0.08em; }
-            .btn-connect { min-width: 110px; padding: 0 var(--s-3); }
-            .btn-connect-win { min-width: 0; padding: 0 var(--s-1); }
-            .folder-actions strong { font-size: var(--fz-lg); }
-            .folder-actions .desc { font-size: var(--fz-sm); }
-        }
         /* Folder modal: default credentials */
         .fm-defaults { margin: var(--s-3) 0; border: 1px solid var(--border); border-radius: var(--radius); padding: var(--s-2) var(--s-3); }
         .fm-defaults summary { cursor: pointer; color: var(--text); font-size: var(--fz-md); }
@@ -219,51 +138,6 @@
         .fm-defaults-table input, .fm-defaults-table textarea { width: 100%; margin: 0; font-size: var(--fz-sm); }
         .fm-defaults-table textarea { min-height: var(--ctl-sm); resize: vertical; }
         .fmd-clear-label { display: flex; align-items: center; gap: var(--s-1); font-size: var(--fz-xs); color: var(--text-dim); white-space: nowrap; padding-top: var(--s-2); }
-
-        /* Active sessions strip */
-        .active-sessions { margin-bottom: var(--s-5); }
-        .session-grid { display: flex; gap: var(--s-3); overflow-x: auto; padding-bottom: var(--s-2); }
-        .session-card {
-            flex: 0 0 auto; width: 280px;
-            background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius);
-            overflow: hidden; cursor: pointer; transition: border-color .15s;
-        }
-        .session-card:hover { border-color: var(--accent); }
-        .session-card-thumb { width: 100%; height: 158px; object-fit: cover; background: #111; display: block; }
-        .session-card-info { padding: var(--s-2) var(--s-3); font-size: var(--fz-sm); }
-        .session-card-info .card-name {
-            font-weight: bold; color: var(--text);
-            white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
-        }
-        .session-card-info .card-meta {
-            color: var(--text-muted); font-size: var(--fz-xs);
-            margin-top: var(--s-1);
-            display: flex; gap: var(--s-1); align-items: center;
-        }
-        .session-card-info .card-meta .type-badge { font-size: 10px; min-width: 36px; }
-        .session-card.dormant { opacity: 0.75; }
-        .session-card.dormant .session-card-thumb { filter: brightness(0.7); }
-        .card-actions {
-            display: flex;
-            gap: var(--s-1);
-            padding: 0 var(--s-3) var(--s-2);
-            margin-top: var(--s-1);
-        }
-        .card-actions button {
-            height: 28px;
-            padding: 0 var(--s-2);
-            font-size: var(--fz-xs);
-            font-weight: normal;
-        }
-        .card-actions .btn-danger {
-            color: var(--primary);
-            border-color: var(--border);
-        }
-        .card-actions .btn-danger:hover {
-            color: var(--text-on-primary);
-            background: var(--primary);
-            border-color: var(--primary);
-        }
 
         /* Share URL display in the share modal */
         .share-url-box {
@@ -330,12 +204,11 @@
             border-radius: var(--radius);
             color: var(--accent);
             font-size: var(--fz-sm);
-            letter-spacing: 0.04em;
         }
         .chip-remove {
             background: none; border: none; padding: 0 0 0 var(--s-1);
             color: var(--text-muted); cursor: pointer;
-            font-family: monospace; font-size: var(--fz-md);
+            font-family: var(--font, system-ui, sans-serif); font-size: var(--fz-md);
             font-weight: normal; line-height: 1; height: auto;
         }
         .chip-remove:hover { color: var(--primary); background: none; border-color: transparent; }
@@ -350,8 +223,6 @@
             margin-top: 0;
             height: var(--ctl-sm);
             background: var(--bg);
-            text-transform: none;
-            letter-spacing: 0;
             box-sizing: border-box;
         }
         .combo-menu {
@@ -402,98 +273,6 @@
         }
         .onboard-hl { color: var(--accent); font-weight: bold; }
 
-        /* UX (#254) layout: sidebar scroll, indent, density */
-        /* Sidebar is sticky and scrolls on its own so a long folder tree never
-           drags the entries table off screen; .main keeps scrolling with the page. */
-        .sidebar {
-            position: sticky; top: var(--s-3);
-            align-self: flex-start;
-            max-height: calc(100vh - var(--s-3) * 2);
-            overflow-y: auto; overflow-x: hidden;
-            overscroll-behavior: contain;
-            scrollbar-width: thin;
-            scrollbar-color: var(--border) transparent;
-        }
-        .sidebar::-webkit-scrollbar { width: 6px; }
-        .sidebar::-webkit-scrollbar-track { background: transparent; }
-        .sidebar::-webkit-scrollbar-thumb { background: var(--border); border-radius: 3px; }
-        /* Header + tools slot pinned at the top of the sidebar while the list scrolls */
-        .sidebar-pin {
-            position: sticky; top: 0; z-index: 2;
-            display: flex; flex-direction: column;
-            background: var(--bg);
-        }
-        .sidebar-pin .sidebar-header { margin-bottom: var(--s-2); }
-        #sidebar-tools:not(:empty) { padding-bottom: var(--s-2); }
-
-        /* Rows start flush with the sidebar edge: the 3px accent bar is the only
-           thing before the content. A chevron is rendered only for folders with
-           children, so leaves carry no dead indent. */
-        .folder-row {
-            gap: var(--s-1);
-            padding: var(--s-1) var(--s-2) var(--s-1) var(--s-2);
-            min-height: 40px;
-            font-size: var(--fz-sm);
-            color: var(--text-muted);
-            transition: background .1s, color .1s;
-        }
-        .folder-list li:hover > .folder-row { color: var(--text); }
-        .folder-list li.selected > .folder-row { color: var(--text); }
-        .folder-list li.selected > .folder-row .folder-name { color: var(--text); font-weight: bold; }
-        .tree-chevron {
-            width: 22px; height: 28px; margin-left: -2px;
-            font-size: 13px;
-        }
-        .tree-children {
-            padding-left: 0 !important;
-            margin-left: 14px !important;
-            margin-top: 1px;
-        }
-        .folder-row-main { gap: 0; line-height: 1.3; }
-        .folder-name-row { gap: var(--s-2); }
-        .folder-name-row > .folder-name { font-size: var(--fz-sm); }
-        .folder-count {
-            flex-shrink: 0;
-            min-width: 1.6em; padding: 0 var(--s-1);
-            border-radius: 999px;
-            background: var(--surface);
-            color: var(--text-muted);
-            font-size: var(--fz-xs); line-height: 1.5;
-            text-align: center; letter-spacing: 0;
-            transition: background .1s, color .1s;
-        }
-        .folder-count::before { content: none; }
-        .folder-count[data-count="0"] { color: var(--text-dim); background: transparent; box-shadow: inset 0 0 0 1px var(--border); }
-        .folder-list li.selected > .folder-row .folder-count { background: var(--bg); color: var(--text); }
-        .folder-row .folder-scope {
-            width: 16px; height: 16px;
-            font-size: 16px;
-            color: var(--text-dim);
-        }
-        .folder-list li:hover > .folder-row .folder-scope,
-        .folder-list li.selected > .folder-row .folder-scope { color: var(--accent); }
-        .folder-desc { line-height: 1.25; }
-
-        /* UX (#254) selection feedback: jump to top, change animation, skeleton */
-        /* Title slides in from the left and the action bar's bottom border
-           flashes accent when the selected folder changes. The .changed class
-           is added by announceFolderShown() and removed on animationend so
-           it can replay on the next selection. */
-        #entries-header.changed #entries-title {
-            animation: rg-title-in 350ms ease-out both;
-        }
-        #entries-header.changed .folder-actions {
-            animation: rg-header-flash 700ms ease-out both;
-        }
-        @keyframes rg-title-in {
-            from { opacity: 0; transform: translateX(-4px); }
-            to   { opacity: 1; transform: none; }
-        }
-        @keyframes rg-header-flash {
-            0%   { border-bottom-color: var(--accent); }
-            60%  { border-bottom-color: var(--accent); }
-            100% { border-bottom-color: var(--border); }
-        }
         /* Skeleton: a real .entries-table so column padding, header height and
            the 38px Connect-button row height are identical to the loaded
            table; only the cells are replaced by shimmering bars. */
@@ -519,29 +298,23 @@
             to   { background-position: 250% 0; }
         }
         @media (prefers-reduced-motion: reduce) {
-            #entries-header.changed #entries-title,
-            #entries-header.changed .folder-actions,
             .sk-bar { animation: none; }
-            /* Still mark the change without motion: a static accent border
-               while .changed is on (flashEntriesHeader clears it by timer). */
-            #entries-header.changed .folder-actions { border-bottom-color: var(--accent); }
         }
 
         /* UX (#254) filter + keyboard */
-        #sidebar-tools { margin-bottom: var(--s-3); }
-        #sidebar-tools:empty { display: none; }
+        #sidebar-tools { margin-left: auto; width: 260px; }
         .folder-filter-wrap { position: relative; display: flex; align-items: center; }
         #folder-filter {
             flex: 1 1 auto; width: 100%; min-width: 0;
             height: var(--ctl-sm); padding: 0 var(--s-2);
-            font-family: monospace; font-size: var(--fz-sm);
+            font-family: var(--font, system-ui, sans-serif); font-size: var(--fz-sm);
         }
         /* Native clear glyph is replaced by #folder-filter-clear (Firefox has none) */
         #folder-filter::-webkit-search-cancel-button { -webkit-appearance: none; display: none; }
         #folder-filter-count {
             position: absolute; right: calc(var(--s-1) + 26px); top: 50%; transform: translateY(-50%);
             font-size: var(--fz-xs); color: var(--text-dim); white-space: nowrap;
-            pointer-events: none; letter-spacing: 0.02em;
+            pointer-events: none;
         }
         #folder-filter-count.no-match { color: var(--primary); }
         #folder-filter-clear {
@@ -549,7 +322,7 @@
             width: 24px; height: 24px; padding: 0; margin: 0;
             display: inline-flex; align-items: center; justify-content: center;
             background: transparent; border: 0; border-radius: var(--radius);
-            color: var(--text-muted); font-family: monospace; font-size: var(--fz-md); line-height: 1;
+            color: var(--text-muted); font-family: var(--font, system-ui, sans-serif); font-size: var(--fz-md); line-height: 1;
             cursor: pointer;
         }
         #folder-filter-clear:hover { color: var(--primary); background: var(--input); }
@@ -559,83 +332,10 @@
         .folder-row:focus { outline: none; }
         .folder-row:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
 
-        /* UX (#254) app shell: the header stays put, the sidebar and the
-           entries area are two independent scroll panes that always fit the
-           viewport. The earlier sticky sidebar was sized from the viewport,
-           not from where it starts below the header, so at the top of the
-           page its bottom hung off screen and the page had to be scrolled
-           before the list could be scrolled to its end. */
-        html, body { height: 100%; }
-        /* overflow: clip, not hidden: hidden still lets scripts scroll the
-           body (scrollIntoView on anything inside), which moved the header
-           out of view; clip makes the body unscrollable for good. The border
-           box is the full height so the page padding is inside the viewport. */
-        body { display: flex; flex-direction: column; overflow: clip; min-height: 0; box-sizing: border-box; }
-        #main-content { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; }
-        #main-content > :not(.layout) { flex: none; }
-        .layout { flex: 1 1 auto; min-height: 0; align-items: stretch; }
-        .sidebar {
-            position: static; top: auto; align-self: auto;
-            max-height: none; height: auto; min-height: 0;
-            display: flex; flex-direction: column;
-            overflow-y: auto; overflow-x: hidden;
-            padding: 0; margin: 0;
-            border: 1px solid var(--border); border-radius: var(--radius);
-            background: rgba(255,255,255,0.015);
-        }
-        .main { min-height: 0; overflow-y: auto; overflow-x: hidden; padding-left: var(--s-5); padding-right: var(--s-5); }
-        /* The folder header (name, description, search, actions, filters)
-           pins to the top of the entries pane, so it stays under the nav and
-           the active-sessions strip while a long table scrolls beneath it. */
-        #entries-header {
-            position: sticky; top: 0; z-index: 30;
-            background: var(--bg);
-            padding: var(--s-3) var(--s-4) var(--s-2);
-            margin-bottom: var(--s-3);
-            box-shadow: 0 6px 10px -8px rgba(0, 0, 0, 0.6);
-        }
-        #entries-header .folder-actions { margin: 0; }
-        .entries-toolbar {
-            display: flex; align-items: center; gap: var(--s-3);
-            flex-wrap: wrap; margin-top: var(--s-2);
-        }
+        .entries-toolbar { display: flex; align-items: center; gap: var(--s-2); flex-wrap: wrap; }
+        .entries-toolbar:has(.rg-facet:not([hidden])), html[data-role-level="4"] .entries-toolbar { padding: 2px 0 var(--s-2); }
         .entries-toolbar #entries-filters { margin: 0; }
-        .entries-toolbar .folder-actions-btns { margin-left: auto; }
-        #entries-header .list-tools { margin-bottom: 0; }
-
-        /* Sidebar panel: one pinned header band (label, new-folder button,
-           filter) on a surface tone, then the list with hairline dividers.
-           Every band shares the same 12px horizontal padding so edges line up. */
-        .sidebar-pin {
-            background: var(--surface);
-            border-bottom: 1px solid var(--border);
-            padding: var(--s-2) var(--s-3);
-            gap: var(--s-2);
-        }
-        .sidebar-pin .sidebar-header {
-            margin: 0; padding: 0; border: 0;
-            min-height: 30px;
-            justify-content: space-between;
-        }
-        .sidebar-pin .sidebar-header strong { font-size: var(--fz-xs); letter-spacing: 0.14em; }
-        #btn-new-folder { height: 30px; padding: 0 var(--s-2); font-size: var(--fz-xs); }
-        #sidebar-tools { margin: 0; }
-        #sidebar-tools:not(:empty) { padding-bottom: 0; }
-        #folder-filter {
-            height: 34px; font-size: var(--fz-sm);
-            background: var(--bg); border: 1px solid var(--border);
-        }
-        .folder-list { padding: var(--s-1) 0 var(--s-2); }
-        .folder-list > li { margin: 0; }
-        .folder-list > li + li > .folder-row { border-top: 1px solid rgba(255,255,255,0.045); }
-        .folder-row {
-            padding: var(--s-2) var(--s-3) var(--s-2) calc(var(--s-3) - 3px);
-            min-height: 46px;
-        }
-        .folder-list li.selected > .folder-row { border-top-color: transparent; }
-        .folder-row-main { gap: 2px; }
-        .folder-desc { font-size: 12px; }
-        .tree-children { margin-left: var(--s-3) !important; }
+        .folder-actions-btns { display: flex; align-items: center; gap: var(--s-1); margin-left: auto; }
         /* Ad-hoc mode of the entry editor (Connect to a host): no name or
            folder, Connect instead of Save, and for non-admins none of the
            options only a saved entry may set. */
@@ -654,36 +354,7 @@
         <img id="site-logo" src="/logo.svg" alt="">
         <h1>My Bastion</h1>
     </div>
-    <nav>
-        <a href="/connections.html" class="active">Connections</a>
-        <a href="/sessions.html" id="sessions-link" data-min-role="poweruser">Sessions</a>
-        <a href="/recordings.html">Recordings</a>
-        <a href="/reports.html" id="reports-link" data-min-role="poweruser">Reports</a>
-        <a href="/docs.html">Docs</a>
-        <a href="/approvals.html" id="approvals-link">Approvals</a>
-        <a href="/tokens.html" id="tokens-link" data-min-role="operator">Tokens</a>
-        <a href="/admin.html" id="admin-link" data-min-role="admin">Admin</a>
-        <a href="#" id="my-creds-nav" title="Manage your saved credential variables"><span class="nav-key">&#128273;</span> Credentials</a>
-        <span id="user-menu-wrapper">
-            <a href="#" id="logout-item">Logout</a>
-            <span id="user-menu-btn" title="Preferences">&#9881; Settings</span>
-            <div id="user-menu">
-                <a class="um-item" href="/account.html">My account</a>
-                <div class="um-divider"></div>
-                <div class="um-section-label">Theme</div>
-                <div id="um-theme-list"></div>
-                <div class="um-divider"></div>
-                <div class="um-section-label">My keyboard layout</div>
-                <div class="um-kb" id="um-kb">
-                    <select id="um-kb-layout" aria-label="My keyboard layout"></select>
-                    <div class="um-kb-hint">For RDP and desktop connections that don't set their own. Remembered in this browser.</div>
-                </div>
-                <div class="um-divider"></div>
-                <div class="um-item" id="my-creds-item">&#128273; My Credentials</div>
-                <div class="um-item" id="show-tour-item">&#9432; Welcome Tour</div>
-            </div>
-        </span>
-    </nav>
+    <script src="/shell.js"></script>
 
     <div id="global-error"></div>
 
@@ -704,56 +375,52 @@
         <button class="btn-connect" id="btn-empty-create-folder">Create First Folder</button>
     </div>
 
-    <div id="main-content" style="display:none">
+    <div id="main-content" class="home" style="display:none">
         <div id="creds-banner" style="display:none;background:var(--input);border:1px solid var(--border);border-left:3px solid var(--status-pending);border-radius:var(--radius);padding:0.6em 0.9em;margin:0 0 0.8em 0;font-size:0.9em;display:none;align-items:center;gap:0.8em">
             <span>&#128273;</span>
             <span id="creds-banner-text" style="flex:1"></span>
             <button class="btn-small" id="creds-banner-setup">Set up now</button>
             <span id="creds-banner-dismiss" title="Dismiss" style="cursor:pointer;color:var(--text-dim);padding:0 0.3em">&times;</span>
         </div>
-        <div id="active-sessions" class="active-sessions" style="display:none">
-            <div class="section-head">
-                <strong>Active Sessions</strong>
-                <span id="active-sessions-count" class="section-count"></span>
-            </div>
-            <div id="active-sessions-grid" class="session-grid"></div>
+        <div id="recent" style="display:none">
+            <div class="home-head"><h2>Recent</h2></div>
+            <div id="recent-list"></div>
+            <button type="button" class="btn-small" id="recent-more" style="display:none"></button>
         </div>
-        <div class="layout">
-            <div class="sidebar">
-                <div class="sidebar-pin">
-                    <div class="sidebar-header">
-                        <strong>Folders</strong>
-                        <button class="btn-add admin-only" id="btn-new-folder" style="display:none" title="Create new folder">+ folder</button>
-                    </div>
-                    <!-- Slot for sidebar tools (folder filter box etc.); stays pinned with the header -->
-                    <div id="sidebar-tools"></div>
-                </div>
-                <ul class="folder-list" id="folder-list"></ul>
-            </div>
-            <div class="main">
+        <div class="home-head">
+            <h2>All connections</h2>
+            <!-- Slot for the folder filter box -->
+            <div id="sidebar-tools"></div>
+            <button class="btn-add admin-only" id="btn-new-folder" style="display:none" title="Create a folder">+ Folder</button>
+        </div>
+        <div class="tree">
+            <ul class="folder-list" id="folder-list"></ul>
+        </div>
+        <!-- Where the open folder's connections wait while no folder is open -->
+        <div id="entries-holder" hidden>
+            <div id="entries-panel">
                 <div id="entries-header" style="display:none">
                     <div class="folder-actions">
-                        <div class="entries-heading">
-                            <div class="entries-title-row">
-                                <strong id="entries-title"></strong>
-                                <span id="entries-desc" class="desc"></span>
-                            </div>
-                            <span id="entries-key" class="entries-key"></span>
-                        </div>
+                        <strong id="entries-title"></strong>
+                        <span id="entries-desc" class="desc"></span>
+                        <span id="entries-key" class="entries-key"></span>
                     </div>
                     <div class="entries-toolbar">
                         <div id="entries-filters" class="list-tools"></div>
-                        <div class="folder-actions-btns">
-                            <button class="btn-add admin-only" id="btn-new-entry" style="display:none">+ add entry</button>
-                            <button class="btn-add admin-only" id="btn-new-subfolder" style="display:none" title="Create subfolder under this folder">+ subfolder</button>
-                            <button class="btn-small admin-only" id="btn-edit-folder" style="display:none" title="Edit folder settings">edit folder</button>
-                            <button class="btn-small admin-only" id="btn-delete-folder" style="display:none" title="Delete folder and all entries">delete folder</button>
+                        <div class="folder-actions-btns admin-only" style="display:none">
+                            <button class="btn-add" id="btn-new-entry">+ Connection</button>
+                            <details class="more" id="folder-more">
+                                <summary title="Folder actions" aria-label="Folder actions">&#8943;</summary>
+                                <div class="more-list">
+                                    <button type="button" id="btn-new-subfolder">New subfolder</button>
+                                    <button type="button" id="btn-edit-folder">Edit folder</button>
+                                    <button type="button" class="danger" id="btn-delete-folder">Delete folder</button>
+                                </div>
+                            </details>
                         </div>
                     </div>
                 </div>
-                <div id="entries-content">
-                    <p class="empty">Select a folder to view entries.</p>
-                </div>
+                <div id="entries-content"></div>
                 <div id="bulk-bar">
                     <span class="bulk-count" id="bulk-count"></span>
                     <button class="btn-add" id="bulk-move">Move to&hellip;</button>
@@ -974,7 +641,7 @@
                     </select>
                 </label>
                 <div class="field-hint">Leave blank to use the server default (NTLM unless overridden in <code>mybastion.toml</code> <code>[rdp] default_auth_pkg</code>). Kerberos and Negotiate need a domain-joined host with a KDC reachable via DNS; when that isn't set up the RDP connection hangs silently, so NTLM is the safe default.</div>
-                <label>KDC URL <span style="color:#666;font-size:0.85em">(Kerberos only)</span>
+                <label>KDC URL <span style="color:var(--text-dim);font-size:0.85em">(Kerberos only)</span>
                     <input type="text" id="em-rdp-kdc-url" placeholder="e.g. https://dc.example.com/KdcProxy">
                 </label>
                 <div class="field-hint">Optional. Kerberos Key Distribution Center proxy URL.</div>
@@ -1010,7 +677,7 @@
                         <option value="32">32-bit</option>
                     </select>
                 </label>
-                <label style="text-transform:none;letter-spacing:0;cursor:pointer;margin-top:0.6em">
+                <label style="cursor:pointer;margin-top:0.6em">
                     <input type="checkbox" id="em-vnc-resize" style="display:inline;width:auto;margin-right:0.5em">
                     Resize the remote desktop to fit the window
                 </label>
@@ -1060,7 +727,7 @@
                     <input type="checkbox" id="em-spice-ignore-cert" style="display:inline;width:auto;margin-right:0.4em"> Accept any TLS certificate (insecure)
                 </label>
                 <label>CA certificate <span style="color:var(--text-muted);font-size:0.85em">(PEM, optional)</span>
-                    <textarea id="em-spice-ca-cert" rows="3" placeholder="-----BEGIN CERTIFICATE-----" style="font-family:monospace;font-size:0.85em"></textarea>
+                    <textarea id="em-spice-ca-cert" rows="3" placeholder="-----BEGIN CERTIFICATE-----" style="font-family:var(--font, system-ui, sans-serif);font-size:0.85em"></textarea>
                 </label>
                 <label>Certificate subject <span style="color:var(--text-muted);font-size:0.85em">(optional)</span>
                     <input type="text" id="em-spice-cert-subject" placeholder="OU=..., CN=...">
@@ -1207,7 +874,7 @@
             <div id="em-drive-section" style="display:none;margin-top:0.8em;">
                 <label>
                     <input type="checkbox" id="em-enable-drive" style="display:inline;width:auto;margin-right:0.4em"> Enable file transfer
-                    <div style="color:#888;font-size:0.75em;margin-top:0.2em;">RDP: mounts a shared drive. SSH: enables SFTP file browser.</div>
+                    <div style="color:var(--text-muted);font-size:0.75em;margin-top:0.2em;">RDP: mounts a shared drive. SSH: enables SFTP file browser.</div>
                     <div id="em-drive-warning" style="display:none;color:var(--primary);font-size:0.8em;margin-top:0.3em">Server has no [drive] section in config — file transfer will not work. See <a href="/docs.html" style="color:var(--accent)">Docs</a> for setup instructions.</div>
                 </label>
             </div>
@@ -1248,43 +915,43 @@
                     <div class="field-hint" style="margin-bottom:0.5em">RDP graphics pipeline and encoding settings. For video-heavy workloads, enable GFX + Desktop Composition + H.264.</div>
                     <label style="margin-top:0.5em">
                         <input type="checkbox" id="em-enable-gfx" style="display:inline;width:auto;margin-right:0.4em"> Enable Graphics Pipeline (GFX)
-                        <div style="color:#888;font-size:0.75em;margin-top:0.2em;">Required for H.264 and RemoteFX. Enables modern RDP graphics codecs (32-bit colour).</div>
+                        <div style="color:var(--text-muted);font-size:0.75em;margin-top:0.2em;">Required for H.264 and RemoteFX. Enables modern RDP graphics codecs (32-bit colour).</div>
                     </label>
                     <label style="margin-top:0.3em">
                         <input type="checkbox" id="em-enable-desktop-comp" style="display:inline;width:auto;margin-right:0.4em"> Enable Desktop Composition
-                        <div style="color:#888;font-size:0.75em;margin-top:0.2em;">Enables DWM compositing for smoother video overlays and transparency.</div>
+                        <div style="color:var(--text-muted);font-size:0.75em;margin-top:0.2em;">Enables DWM compositing for smoother video overlays and transparency.</div>
                     </label>
                     <label style="margin-top:0.3em">
                         <input type="checkbox" id="em-force-lossless" style="display:inline;width:auto;margin-right:0.4em"> Force Lossless
-                        <div style="color:#888;font-size:0.75em;margin-top:0.2em;">PNG only — crisp text but high bandwidth. Not compatible with H.264 passthrough.</div>
+                        <div style="color:var(--text-muted);font-size:0.75em;margin-top:0.2em;">PNG only — crisp text but high bandwidth. Not compatible with H.264 passthrough.</div>
                     </label>
                     <label style="margin-top:0.3em">
                         <input type="checkbox" id="em-enable-h264" style="display:inline;width:auto;margin-right:0.4em"> H.264 Passthrough
-                        <div style="color:#888;font-size:0.75em;margin-top:0.2em;">Passes H.264 video direct to browser (low latency, hardware decoded). Requires GFX enabled and xrdp with x264 on the target server.</div>
+                        <div style="color:var(--text-muted);font-size:0.75em;margin-top:0.2em;">Passes H.264 video direct to browser (low latency, hardware decoded). Requires GFX enabled and xrdp with x264 on the target server.</div>
                     </label>
                     <div class="field-hint" style="margin-top:0.8em;margin-bottom:0.5em">Desktop appearance. Off by default to save bandwidth; enable for a normal-looking Windows desktop.</div>
                     <label style="margin-top:0.3em">
                         <input type="checkbox" id="em-enable-wallpaper" style="display:inline;width:auto;margin-right:0.4em"> Show Wallpaper
-                        <div style="color:#888;font-size:0.75em;margin-top:0.2em;">Displays the remote desktop background image instead of a solid colour.</div>
+                        <div style="color:var(--text-muted);font-size:0.75em;margin-top:0.2em;">Displays the remote desktop background image instead of a solid colour.</div>
                     </label>
                     <label style="margin-top:0.3em">
                         <input type="checkbox" id="em-enable-theming" style="display:inline;width:auto;margin-right:0.4em"> Enable Theming
-                        <div style="color:#888;font-size:0.75em;margin-top:0.2em;">Renders window borders and controls with the desktop's visual styles.</div>
+                        <div style="color:var(--text-muted);font-size:0.75em;margin-top:0.2em;">Renders window borders and controls with the desktop's visual styles.</div>
                     </label>
                     <label style="margin-top:0.3em">
                         <input type="checkbox" id="em-enable-full-window-drag" style="display:inline;width:auto;margin-right:0.4em"> Full-Window Drag
-                        <div style="color:#888;font-size:0.75em;margin-top:0.2em;">Shows window contents while dragging instead of just an outline.</div>
+                        <div style="color:var(--text-muted);font-size:0.75em;margin-top:0.2em;">Shows window contents while dragging instead of just an outline.</div>
                     </label>
                 </div>
             </div>
             <div id="em-clipboard-section" style="margin-top:0.8em">
                 <label>
                     <input type="checkbox" id="em-disable-copy" style="display:inline;width:auto;margin-right:0.4em"> Disable clipboard copy (server &rarr; client)
-                    <div style="color:#888;font-size:0.75em;margin-top:0.2em;">Prevents users from copying text out of the remote session.</div>
+                    <div style="color:var(--text-muted);font-size:0.75em;margin-top:0.2em;">Prevents users from copying text out of the remote session.</div>
                 </label>
                 <label style="margin-top:0.3em">
                     <input type="checkbox" id="em-disable-paste" style="display:inline;width:auto;margin-right:0.4em"> Disable clipboard paste (client &rarr; server)
-                    <div style="color:#888;font-size:0.75em;margin-top:0.2em;">Prevents users from pasting text into the remote session.</div>
+                    <div style="color:var(--text-muted);font-size:0.75em;margin-top:0.2em;">Prevents users from pasting text into the remote session.</div>
                 </label>
             </div>
             <div id="em-tunnel-section" style="display:none;margin-top:1em;padding-top:0.8em;border-top:1px solid var(--border)">
@@ -1304,7 +971,7 @@
                 </label>
                 <div id="em-wol-fields" style="display:none">
                     <div class="field-hint" style="margin-bottom:0.5em">Send a Wake-on-LAN magic packet to power on the target before connecting. The host's NIC must have WoL enabled, and the packet must be able to reach its subnet.</div>
-                    <label style="text-transform:none;letter-spacing:0;cursor:pointer">
+                    <label style="cursor:pointer">
                         <input type="checkbox" id="em-wol-enabled" style="display:inline;width:auto;margin-right:0.5em">
                         Send magic packet before connecting
                     </label>
@@ -1325,7 +992,7 @@
             </div>
             <div id="em-sharing-section" style="margin-top:1em;padding-top:0.8em;border-top:1px solid var(--border)">
                 <div class="entry-only">
-                <label style="text-transform:none;letter-spacing:0;cursor:pointer">
+                <label style="cursor:pointer">
                     <input type="checkbox" id="em-allow-sharing" style="display:inline;width:auto;margin-right:0.5em">
                     Allow session sharing
                 </label>
@@ -1333,7 +1000,7 @@
                     When enabled, users can share active sessions of this entry with a view-only link or a link that also gives control.
                     Off by default — admins opt in per entry.
                 </div>
-                <label style="text-transform:none;letter-spacing:0;cursor:pointer;margin-top:0.8em">
+                <label style="cursor:pointer;margin-top:0.8em">
                     <input type="checkbox" id="em-auto-open-singleton" style="display:inline;width:auto;margin-right:0.5em">
                     Auto-open when this is the user's only entry
                 </label>
@@ -1343,7 +1010,7 @@
                     block new-tab popups without a click). Kiosk-style single-purpose accounts.
                 </div>
                 </div>
-                <label style="text-transform:none;letter-spacing:0;cursor:pointer;margin-top:0.8em">
+                <label style="cursor:pointer;margin-top:0.8em">
                     <input type="checkbox" id="em-fullscreen-on-connect" style="display:inline;width:auto;margin-right:0.5em">
                     Open in fullscreen on connect
                 </label>
@@ -1353,7 +1020,7 @@
                     browsers; Firefox / Safari fall back to standard fullscreen). Reduces the risk
                     of users accidentally closing the My Bastion tab.
                 </div>
-                <label style="text-transform:none;letter-spacing:0;cursor:pointer;margin-top:0.8em">
+                <label style="cursor:pointer;margin-top:0.8em">
                     <input type="checkbox" id="em-autohide-side-tabs" style="display:inline;width:auto;margin-right:0.5em">
                     Auto-hide clipboard/files side tabs
                 </label>
@@ -1460,7 +1127,7 @@
     <!-- Onboarding wizard -->
     <div class="modal-overlay" id="onboarding-modal">
         <div class="modal" style="max-width:520px;min-width:380px;position:relative">
-            <button id="onboard-close" title="Skip the tour" style="position:absolute;top:0.4em;right:0.5em;background:none;border:none;color:var(--text-dim);font-size:1.7em;line-height:1;cursor:pointer;font-family:monospace;padding:0 0.2em;z-index:1">&times;</button>
+            <button id="onboard-close" title="Skip the tour" style="position:absolute;top:0.4em;right:0.5em;background:none;border:none;color:var(--text-dim);font-size:1.7em;line-height:1;cursor:pointer;font-family:var(--font, system-ui, sans-serif);padding:0 0.2em;z-index:1">&times;</button>
             <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:0.3em;gap:0.6em;padding-right:1.6em">
                 <h3 id="onboard-title" style="margin:0;flex:1"></h3>
                 <span id="onboard-step-indicator" style="color:var(--text-dim);font-size:0.85em"></span>
@@ -1505,10 +1172,6 @@
 <script src="/filters.js"></script>
         <script>
         function togglePw(btn){var inp=btn.previousElementSibling;if(inp.type==='password'){inp.type='text';btn.textContent='\u25CB'}else{inp.type='password';btn.textContent='\u25CF'}}
-        function applyThemeColors(colors){var r=document.documentElement.style;for(var k in colors)r.setProperty('--'+k.replace(/_/g,'-'),colors[k]);var s=document.getElementById('bg-pattern-style');if(!s){s=document.createElement('style');s.id='bg-pattern-style';document.head.appendChild(s)}s.textContent=colors.bg_pattern&&colors.bg_pattern!=='none'?'body{background-image:'+colors.bg_pattern+';background-attachment:fixed}':'';localStorage.setItem('mybastion_theme_colors',JSON.stringify(colors))}
-        var _themePresets={},_adminPreset='aurora';
-        var _themeDescriptions={dark:'Navy & cyan \u2014 the default',light:'Clean white & blue','high-contrast':'Maximum readability',terminal:'Retro green-on-black',nord:'Arctic, muted blues',corporate:'Slate & steel blue',aurora:'Midnight blue with ambient glow',jaguar:'Racing green & gold'};
-        function initTheme(t){if(!t)return;_themePresets=t.presets||{};_adminPreset=t.admin_preset||'aurora';var u=localStorage.getItem('mybastion_theme'),active=u&&_themePresets[u]?u:_adminPreset,colors=(active===_adminPreset)?t.admin_colors:_themePresets[active];if(colors)applyThemeColors(colors);if(t.logo_url){var l=document.getElementById('site-logo');if(l){if(l.src!==t.logo_url&&!l.src.endsWith(t.logo_url))l.src=t.logo_url;l.style.display=''}}var menu=document.getElementById('um-theme-list');if(menu){menu.innerHTML='';Object.keys(_themePresets).forEach(function(name){var item=document.createElement('div');item.className='um-item'+(name===active?' active':'');var sw=document.createElement('span');sw.className='um-swatch';var p=_themePresets[name];sw.style.background='linear-gradient(135deg,'+p.primary+' 50%,'+p.accent+' 50%)';item.appendChild(sw);var info=document.createElement('div');info.className='um-theme-info';var nm=document.createElement('span');nm.className='um-theme-name';nm.textContent=name;info.appendChild(nm);var desc=document.createElement('span');desc.className='um-theme-desc';desc.textContent=_themeDescriptions[name]||'';info.appendChild(desc);item.appendChild(info);item.addEventListener('click',function(){localStorage.setItem('mybastion_theme',name);applyThemeColors(_themePresets[name]);menu.querySelectorAll('.um-item').forEach(function(el){el.classList.remove('active')});item.classList.add('active');document.getElementById('user-menu').style.display='none'});menu.appendChild(item)})}}
         // The keyboard on this device, sent with each connect so an RDP or
         // desktop connection without a layout of its own types correctly.
         // Per browser, like the theme: it describes the hardware.
@@ -1536,13 +1199,10 @@
                 } catch (e) {}
             });
         })();
-        var _ub=document.getElementById('user-menu-btn');if(_ub)_ub.addEventListener('click',function(e){e.stopPropagation();var m=document.getElementById('user-menu');m.style.display=m.style.display==='block'?'none':'block'});document.addEventListener('click',function(){var m=document.getElementById('user-menu');if(m)m.style.display='none'});
         var _driveConfigured = false;
         fetch('/api/auth/status').then(function(r){return r.json()}).then(function(d){
-            if(d.site_title){document.title=d.site_title+' - Connections';document.querySelector('h1').textContent=d.site_title;}
             _driveConfigured = !!d.drive_configured;
             document.getElementById('entry-modal').classList.toggle('drive-off', !d.drive_enabled);
-            initTheme(d.theme);
         });
         var apiKey = sessionStorage.getItem('mybastion_api_key');
 
@@ -1554,11 +1214,6 @@
             .catch(function() {});
         }
 
-        document.getElementById('logout-item').addEventListener('click', function() {
-            sessionStorage.removeItem('mybastion_api_key');
-            fetch('/auth/logout', { credentials: 'same-origin' })
-            .finally(function() { window.location.href = '/'; });
-        });
 
         function apiHeaders(extra) {
             var h = {};
@@ -1932,19 +1587,9 @@
                 // Reconcile the server-written nav gate (see mybastion.css): the page
                 // GET carried no API key, so key users arrive on the anonymous variant.
                 document.documentElement.setAttribute('data-role-level', String((typeof apiKey !== 'undefined' && apiKey) ? 4 : level));
-                if (level < 3) {
-                    document.getElementById('sessions-link').style.display = 'none';
-                }
-                if (level >= 3) {
-                    document.getElementById('reports-link').style.display = '';
-                }
                 if (isAdmin) {
-                    document.getElementById('admin-link').style.display = '';
                     var els = document.querySelectorAll('.admin-only');
                     for (var i = 0; i < els.length; i++) els[i].style.display = '';
-                }
-                if (level >= 2) {
-                    document.getElementById('tokens-link').style.display = '';
                 }
                 // Ad-hoc connections need no Vault, so this is settled before
                 // the no-Vault return below. Poweruser and up; an API key is
@@ -1954,8 +1599,6 @@
                 if (apiKey) {
                     // A key is never on the page GET, so the server served the anonymous variant.
                     document.documentElement.setAttribute('data-role-level', '4');
-                    document.getElementById('admin-link').style.display = '';
-                    document.getElementById('tokens-link').style.display = '';
                 }
                 if (!data.vault_enabled) {
                     if (data.vault_configured) {
@@ -1978,8 +1621,9 @@
                 startLiveRefresh();
                 loadFolders(function() { rgHashOpen(); maybeOpenAdhocFromHash(); });
                 loadCredStatus();
-                loadActiveSessions();
-                setInterval(loadActiveSessions, 10000);
+                loadRecent();
+                setInterval(function() { if (!document.hidden) loadRecent(); }, 10000);
+                document.addEventListener('visibilitychange', function() { if (!document.hidden) loadRecent(); });
                 startOnboarding(currentUserRole);
             })
             .catch(function(err) {
@@ -2042,147 +1686,122 @@
             });
         })();
 
-        function loadActiveSessions() {
-            // Fetch active sessions and dormant VDI containers in parallel
-            var sessionsP = fetch('/api/sessions', { headers: apiHeaders(), credentials: 'same-origin' }).then(function(r) { return r.ok ? r.json() : []; }).catch(function() { return []; });
-            var vdiP = fetch('/api/vdi/containers', { headers: apiHeaders(), credentials: 'same-origin' }).then(function(r) { return r.ok ? r.json() : []; }).catch(function() { return []; });
+        // ── Recent ──
+        // Four names: the sessions this user has open, then the connections
+        // they opened last (GET /api/me/recent). An open one is gone back to;
+        // any other is connected to again.
+        var RECENT_MAX = 4;
+        var recentAll = false;
 
-            Promise.all([sessionsP, vdiP]).then(function(results) {
-                var sessions = results[0] || [];
-                var vdiContainers = results[1] || [];
+        // Back to a session's own tab or window. The client names its window
+        // after the session (client.html), so a browser finds it by that name
+        // when this tab opened it. Otherwise the session opens in a new tab.
+        function jumpToSession(s) {
+            var win = window.open('', 'mb-session-' + s.session_id);
+            if (!win) { showError('Your browser blocked the session window. Allow pop-ups for this site.'); return; }
+            var there = false;
+            try { there = win.location.pathname.indexOf(s.session_id) >= 0; } catch (e) {}
+            if (!there) win.location.href = s.client_url;
+            win.focus();
+        }
 
-                // Active/pending sessions (all visible to the current user)
-                var activeSessions = sessions.filter(function(s) {
-                    return s.status === 'active' || s.status === 'pending';
-                });
-
-                // Active session container IDs (to avoid duplicating in VDI list)
-                var activeContainerSessions = {};
-                activeSessions.forEach(function(s) {
-                    if (s.session_type === 'vdi') activeContainerSessions[s.hostname] = true;
-                });
-
-                // Dormant VDI containers (running but no active session)
-                var dormantContainers = vdiContainers.filter(function(c) {
-                    return !c.has_active_session;
-                });
-
-                var grid = document.getElementById('active-sessions-grid');
-                var section = document.getElementById('active-sessions');
-                var total = activeSessions.length + dormantContainers.length;
-
-                if (total === 0) {
-                    section.style.display = 'none';
-                    return;
-                }
-
-                section.style.display = '';
-                document.getElementById('active-sessions-count').textContent = '(' + total + ')';
-                grid.innerHTML = '';
-
-                // Render active sessions
-                activeSessions.forEach(function(s) {
-                    var card = document.createElement('div');
-                    card.className = 'session-card';
-                    card.title = 'Click to reconnect';
-                    var thumbUrl = s.thumbnail_url || '';
-                    var name = s.entry_display_name || s.hostname || s.url || '?';
-                    var typeBadge = '<span class="type-badge type-' + escapeHtml(s.session_type) + '">' + escapeHtml(s.session_type) + '</span>';
-                    var shareUrl = s.share_url ? (window.location.origin + s.share_url) : '';
-                    var shareUrlRo = s.share_url_readonly ? (window.location.origin + s.share_url_readonly) : '';
-                    var actionsHtml = '<div class="card-actions">';
-                    if (shareUrl && shareUrlRo) {
-                        actionsHtml += '<button type="button" class="btn-add" data-share-url="' + escapeAttr(shareUrl) + '" data-share-url-ro="' + escapeAttr(shareUrlRo) + '" title="Get a link to let someone join this session">Share</button>';
-                    }
-                    actionsHtml += '<button type="button" class="btn-add btn-danger" data-terminate="' + escapeAttr(s.session_id) + '" data-name="' + escapeAttr(name) + '" title="End this session now">Terminate</button>';
-                    actionsHtml += '</div>';
-                    card.innerHTML = '<img class="session-card-thumb" src="' + escapeHtml(thumbUrl) + (thumbUrl ? '?t=' + Date.now() : '') + '" onerror="this.style.display=\'none\'" alt="">'
-                        + '<div class="session-card-info"><div class="card-name">' + escapeHtml(name) + '</div>'
-                        + '<div class="card-meta">' + typeBadge + ' <span>' + escapeHtml(s.username || '') + '</span></div></div>'
-                        + actionsHtml;
-                    card.title = 'Click to open this session';
-                    var shareBtn = card.querySelector('[data-share-url]');
-                    if (shareBtn) {
-                        shareBtn.addEventListener('click', function(ev) {
-                            ev.stopPropagation();
-                            openShareModal(shareBtn.getAttribute('data-share-url'), shareBtn.getAttribute('data-share-url-ro'));
-                        });
-                    }
-                    var termBtn = card.querySelector('[data-terminate]');
-                    if (termBtn) {
-                        termBtn.addEventListener('click', function(ev) {
-                            ev.stopPropagation();
-                            var sid = termBtn.getAttribute('data-terminate');
-                            var label = termBtn.getAttribute('data-name') || sid;
-                            rgConfirm('Terminate session "' + label + '"? Any unsaved work will be lost.', { danger: true, confirmText: 'Terminate' }).then(function(ok) {
-                                if (!ok) return;
-                                termBtn.disabled = true;
-                                termBtn.textContent = 'Ending...';
-                                fetch('/api/sessions/' + sid, {
-                                    method: 'DELETE',
-                                    headers: apiHeaders(),
-                                    credentials: 'same-origin'
-                                }).then(function(res) {
-                                    if (!res.ok) return res.text().then(function(t) { throw new Error(t || 'terminate failed'); });
-                                    loadActiveSessions();
-                                }).catch(function(err) {
-                                    termBtn.disabled = false;
-                                    termBtn.textContent = 'Terminate';
-                                    showError('Terminate failed: ' + err.message);
-                                });
-                            });
-                        });
-                    }
-                    card.addEventListener('click', function() {
-                        // Active session: open the existing session's client URL.
-                        // We used to POST to /connect here which minted a fresh
-                        // session every click — caused duplicates when users
-                        // clicked back to an existing tab. Dormant VDI containers
-                        // below still need /connect since there's no live
-                        // session to attach to.
-                        if (s.client_url) {
-                            window.open(s.client_url, '_blank');
-                        }
-                    });
-                    grid.appendChild(card);
-                });
-
-                // Render dormant VDI containers
-                dormantContainers.forEach(function(c) {
-                    var card = document.createElement('div');
-                    card.className = 'session-card dormant';
-                    card.title = 'Dormant desktop — click to reconnect';
-                    var thumbUrl = c.thumbnail_url || '';
-                    var name = c.image || c.container_name;
-                    card.innerHTML = '<img class="session-card-thumb" src="' + escapeHtml(thumbUrl) + (thumbUrl ? '?t=' + Date.now() : '') + '" onerror="this.style.display=\'none\'" alt="">'
-                        + '<div class="session-card-info"><div class="card-name">' + escapeHtml(name) + '</div>'
-                        + '<div class="card-meta"><span class="type-badge type-vdi">vdi</span> <span>dormant</span></div></div>';
-                    if (c.entry_key) {
-                        card.addEventListener('click', function() {
-                            // Reconnect via connections connect
-                            var parts = c.entry_key.split('/');
-                            if (parts.length === 3) {
-                                var scope = parts[0], folder = parts[1], entry = parts[2];
-                                fetch('/api/addressbook/folders/' + encodeURIComponent(scope) + '/' + encodeURIComponent(folder) + '/entries/' + encodeURIComponent(entry) + '/connect', {
-                                    method: 'POST',
-                                    headers: Object.assign({'Content-Type': 'application/json'}, apiHeaders()),
-                                    credentials: 'same-origin',
-                                    body: JSON.stringify({ width: window.innerWidth, height: window.innerHeight, screen_width: screen.width, screen_height: screen.height, keyboard_layout: rgKeyboardLayout() })
-                                }).then(function(res) { return res.json(); }).then(function(data) {
-                                    if (data.approval_required) {
-                                        showApprovalWait(data.approval, function(b) { doConnect(scope, folder, entry, b, {}, false); });
-                                        return;
-                                    }
-                                    if (data.session_id) window.open('/client/' + data.session_id, '_blank');
-                                    else showError(data.error || 'Failed to reconnect');
-                                }).catch(function(e) { showError('Reconnect failed: ' + e.message); });
-                            }
-                        });
-                    }
-                    grid.appendChild(card);
-                });
+        function endSession(id, label) {
+            rgConfirm('End the session "' + label + '"? Any unsaved work will be lost.', { danger: true, confirmText: 'End session' }).then(function(ok) {
+                if (!ok) return;
+                fetch('/api/sessions/' + id, { method: 'DELETE', headers: apiHeaders(), credentials: 'same-origin' })
+                    .then(function(res) {
+                        if (!res.ok) return res.text().then(function(t) { throw new Error(t || 'failed'); });
+                        loadRecent();
+                    })
+                    .catch(function(err) { showError('Could not end the session: ' + err.message); });
             });
         }
+
+        function loadRecent() {
+            var get = function(url) {
+                return fetch(url, { headers: apiHeaders(), credentials: 'same-origin' })
+                    .then(function(r) { return r.ok ? r.json() : []; })
+                    .catch(function() { return []; });
+            };
+            Promise.all([get('/api/sessions'), get('/api/me/recent'), get('/api/vdi/containers')]).then(function(r) {
+                // A redraw would close a menu being used; the next poll catches up.
+                if (document.querySelector('#recent-list .more[open]')) return;
+                var lists = r.map(function(l) { return Array.isArray(l) ? l : []; });
+                var items = [], seen = {};
+                lists[0].filter(function(s) { return s.status === 'active' || s.status === 'pending'; })
+                    .sort(function(a, b) { return String(b.created_at).localeCompare(String(a.created_at)); })
+                    .forEach(function(s) {
+                        if (s.address_book_entry) seen[s.address_book_entry] = true;
+                        items.push({ label: s.entry_display_name || s.hostname || s.url || '?', type: s.session_type, session: s });
+                    });
+                var open = items.length;
+                // Desktops still running with nobody connected.
+                lists[2].forEach(function(c) {
+                    if (c.has_active_session || !c.entry_key || seen[c.entry_key]) return;
+                    seen[c.entry_key] = true;
+                    var p = c.entry_key.split('/'), scope = p.shift(), name = p.pop(), folder = p.join('/');
+                    open = items.push({ label: name, type: 'vdi', state: 'running', go: function(btn) {
+                        doConnect(scope, folder, name, btn, {}, false);
+                    } });
+                });
+                lists[1].forEach(function(c) {
+                    if (seen[c.scope + '/' + c.folder + '/' + c.entry.name]) return;
+                    items.push({ label: c.entry.display_name || c.entry.name, type: c.entry.session_type, go: function(btn) {
+                        connectEntry(c.entry, c.scope, c.folder, btn, false);
+                    } });
+                });
+                renderRecent(items, open);
+            });
+        }
+
+        function renderRecent(items, open) {
+            var list = document.getElementById('recent-list');
+            var max = recentAll ? Math.max(open, RECENT_MAX) : RECENT_MAX;
+            document.getElementById('recent').style.display = items.length ? '' : 'none';
+            list.textContent = '';
+            items.slice(0, max).forEach(function(it) {
+                var box = document.createElement('div');
+                box.className = 'recent-item';
+                var btn = document.createElement('button');
+                btn.type = 'button';
+                btn.className = 'recent-open';
+                btn.title = it.label + (it.session ? ': go back to this session' : ': connect');
+                btn.innerHTML = '<span class="type-badge type-' + escapeAttr(it.type) + '">' + escapeHtml(it.type) + '</span>'
+                    + '<span class="recent-name">' + escapeHtml(it.label) + '</span>'
+                    + (it.session || it.state ? '<span class="recent-state">' + (it.state || 'open') + '</span>' : '');
+                btn.addEventListener('click', function() {
+                    clearError();
+                    if (it.session) jumpToSession(it.session); else it.go(btn);
+                });
+                box.appendChild(btn);
+                if (it.session) {
+                    var s = it.session;
+                    var more = document.createElement('details');
+                    more.className = 'more';
+                    more.innerHTML = '<summary title="More" aria-label="More">&#8943;</summary><div class="more-list">'
+                        + (s.share_url && s.share_url_readonly ? '<button type="button" data-share>Share</button>' : '')
+                        + '<button type="button" class="danger" data-end>End session</button></div>';
+                    var share = more.querySelector('[data-share]');
+                    if (share) share.addEventListener('click', function() {
+                        openShareModal(location.origin + s.share_url, location.origin + s.share_url_readonly);
+                    });
+                    more.querySelector('[data-end]').addEventListener('click', function() { endSession(s.session_id, it.label); });
+                    box.appendChild(more);
+                }
+                list.appendChild(box);
+            });
+            var moreBtn = document.getElementById('recent-more');
+            moreBtn.style.display = open > RECENT_MAX ? '' : 'none';
+            moreBtn.textContent = recentAll ? 'Show fewer' : '+ ' + (open - RECENT_MAX) + ' more open';
+            moreBtn.onclick = function() { recentAll = !recentAll; renderRecent(items, open); };
+        }
+
+        // A "..." menu closes on a choice or a click elsewhere.
+        document.addEventListener('click', function(e) {
+            document.querySelectorAll('.more[open]').forEach(function(m) {
+                if (!m.contains(e.target) || e.target.closest('.more-list')) m.open = false;
+            });
+        });
 
         // `done` runs once the folder list (and any restored selection) is
         // in place, for the URL hash actions that need it.
@@ -2259,11 +1878,17 @@
                                     return;
                                 }
                             }
-                            // Nothing restored; pick the first folder.
-                            selectedFolder = folders[0];
-                            saveSelectedFolder();
-                            renderFolders();
-                            loadEntries(folders[0].scope, folderPath(folders[0]));
+                            // Nothing was open: the tree starts closed, unless
+                            // there is only one folder to look into.
+                            if (folders.length === 1) {
+                                selectedFolder = folders[0];
+                                saveSelectedFolder();
+                                renderFolders();
+                                loadEntries(selectedFolder.scope, folderPath(selectedFolder));
+                            }
+                        } else {
+                            // Just created: show it.
+                            loadEntries(selectedFolder.scope, folderPath(selectedFolder), true);
                         }
                         maybeAutoOpenSingleton();
                         if (done) done();
@@ -2282,6 +1907,8 @@
 
         function renderFolders() {
             var ul = document.getElementById('folder-list');
+            // The panel lives in the tree that is about to be rebuilt.
+            document.getElementById('entries-holder').appendChild(document.getElementById('entries-panel'));
             ul.innerHTML = '';
             // Greyed placeholders for scopes whose Vault backend is unreachable
             // (multi-Vault DR). Empty in a healthy single-Vault deployment, so
@@ -2292,7 +1919,7 @@
             if (folders.length === 0) {
                 if (!unavailableScopes || unavailableScopes.length === 0) {
                     var empty = document.createElement('li');
-                    empty.style.cssText = 'color:#666;cursor:default;padding:1em 0.8em';
+                    empty.style.cssText = 'color:var(--text-dim);cursor:default;padding:1em 0.8em';
                     empty.textContent = 'No folders visible to your account.';
                     ul.appendChild(empty);
                 }
@@ -2301,6 +1928,8 @@
             folders.forEach(function(f) {
                 ul.appendChild(buildFolderNode(f, true));
             });
+            var openLi = ul.querySelector('li.selected');
+            if (openLi) openLi.appendChild(document.getElementById('entries-panel'));
         }
 
         // A non-interactive, greyed tree node shown when a scope's Vault backend
@@ -2345,23 +1974,11 @@
             row.className = 'folder-row';
 
             var isExpanded = !!expandedPaths[key];
-            if (f.has_children) {
-                // Chevron column exists only for folders that can expand; leaves
-                // render no placeholder so their names start flush left (#254).
-                // Full-size triangles (U+25BC/U+25B6), matching every other
-                // collapsible on the page; the small variants (U+25BE/U+25B8)
-                // rendered as faint, hard-to-see ink.
-                var chevron = document.createElement('span');
-                chevron.className = 'tree-chevron';
-                chevron.textContent = isExpanded ? '\u25BC' : '\u25B6';
-                chevron.title = isExpanded ? 'Collapse' : 'Expand';
-                if (isExpanded) chevron.classList.add('expanded');
-                chevron.addEventListener('click', function(ev) {
-                    ev.stopPropagation();
-                    toggleFolder(f);
-                });
-                row.appendChild(chevron);
-            }
+            var isOpen = isExpanded || li.className === 'selected';
+            var chevron = document.createElement('span');
+            chevron.className = 'tree-chevron' + (isOpen ? ' expanded' : '');
+            chevron.textContent = isOpen ? '\u25BC' : '\u25B6';
+            row.appendChild(chevron);
 
             var main = document.createElement('div');
             main.className = 'folder-row-main';
@@ -2385,7 +2002,7 @@
                 countSpan.title = count + (count === 1 ? ' entry' : ' entries');
                 nameRow.appendChild(countSpan);
             }
-            if (showScope) {
+            if (showScope && f.scope !== 'shared') {
                 var scopeBadge = document.createElement('span');
                 scopeBadge.className = 'folder-scope';
                 scopeBadge.setAttribute('data-scope', f.scope);
@@ -2403,12 +2020,7 @@
             }
             row.appendChild(main);
 
-            row.addEventListener('click', function() {
-                selectedFolder = f;
-                saveSelectedFolder();
-                renderFolders();
-                loadEntries(f.scope, path);
-            });
+            row.addEventListener('click', function() { toggleFolder(f); });
             li.appendChild(row);
 
             if (f.has_children && isExpanded) {
@@ -2441,21 +2053,35 @@
             return li;
         }
 
+        // Open a folder in place (its subfolders and its connections), or
+        // close it. One folder's connections show at a time: opening another
+        // folder puts its own in their place.
         function toggleFolder(f) {
             var path = folderPath(f);
             var key = folderKey(f.scope, path);
-            if (expandedPaths[key]) {
+            var selKey = selectedFolder ? folderKey(selectedFolder.scope, folderPath(selectedFolder)) : null;
+            var before = folderRowTop(key);
+            if (expandedPaths[key] || selKey === key) {
                 delete expandedPaths[key];
-                saveExpandedPaths();
-                renderFolders();
+                if (selKey === key || (selKey && selKey.indexOf(key + '/') === 0)) selectedFolder = null;
             } else {
-                expandedPaths[key] = true;
-                saveExpandedPaths();
-                renderFolders();
-                if (!subfolderCache[key]) {
-                    loadSubfolders(f.scope, path, function() { renderFolders(); });
-                }
+                if (f.has_children) expandedPaths[key] = true;
+                selectedFolder = f;
             }
+            saveExpandedPaths();
+            saveSelectedFolder();
+            renderFolders();
+            // Whatever closed above it, the row stays under the pointer.
+            var after = folderRowTop(key);
+            if (before !== null && after !== null) window.scrollBy(0, after - before);
+            if (selectedFolder === f) {
+                loadEntries(f.scope, path);
+                if (f.has_children && !subfolderCache[key]) loadSubfolders(f.scope, path, function() { renderFolders(); });
+            }
+        }
+        function folderRowTop(key) {
+            var row = folderRowByKey(key);
+            return row ? row.getBoundingClientRect().top : null;
         }
 
         function loadSubfolders(scope, path, cb) {
@@ -2692,7 +2318,7 @@
         // went or changed, then the subfolder listings that change made
         // stale: the changed folder's parent (it came or went there), its
         // own, and its subtree's. The open folder is re-resolved; if it is
-        // gone the first folder is shown, as after deleting one here.
+        // gone, no folder is.
         function reloadFolderList(plan, cb) {
             fetch('/api/addressbook/folders', { headers: apiHeaders(), credentials: 'same-origin' })
             .then(function(res) {
@@ -2705,6 +2331,7 @@
                         name: f.name,
                         scope: f.scope,
                         description: f.description || '',
+                        display_name: f.display_name || '',
                         path: f.path || f.name,
                         has_children: !!f.has_children
                     };
@@ -2730,14 +2357,8 @@
                         if (selectedFolder && !sel) {
                             var goneKey = folderKey(selectedFolder.scope, folderPath(selectedFolder));
                             plan.fetch = plan.fetch.filter(function(k) { return k !== goneKey; });
-                            selectedFolder = folders[0] || null;
+                            selectedFolder = null;
                             saveSelectedFolder();
-                            if (selectedFolder) {
-                                loadEntries(selectedFolder.scope, folderPath(selectedFolder));
-                            } else if (!selectedFolder) {
-                                document.getElementById('entries-header').style.display = 'none';
-                                document.getElementById('entries-content').innerHTML = '<p class="empty">Select a folder to view entries.</p>';
-                            }
                         } else if (sel) {
                             selectedFolder = sel;
                         }
@@ -2887,12 +2508,6 @@
 
             var cacheKey = folderKey(scope, folderPath);
             var cached = folderEntries[cacheKey];
-            // UX (#254): jump to the entries header and flash the title, but
-            // only when the shown folder actually changed (not on initial
-            // load, live refresh, forceRefresh after a mutation, or search
-            // clear re-rendering the same folder).
-            announceFolderShown(cacheKey, header);
-
             // Use cache if available and not forcing refresh (e.g. after mutation)
             if (cached && !forceRefresh) {
                 currentEntries = cached;
@@ -2918,6 +2533,11 @@
                 return res.json();
             })
             .then(function(entries) {
+                if (liveView().selectedKey !== cacheKey) {
+                    // Another folder was opened meanwhile: keep the answer, show nothing.
+                    if (entries) { folderEntries[cacheKey] = entries; updateFolderCount(scope, folderPath, entries.length); }
+                    return;
+                }
                 if (entries === null) {
                     currentEntries = [];
                     bulkSyncSelection([], scope, folderPath);
@@ -2932,6 +2552,7 @@
                 renderEntries(entries, scope, folderPath);
             })
             .catch(function(err) {
+                if (liveView().selectedKey !== cacheKey) return;
                 content.innerHTML = '<p class="empty">' + escapeHtml(err.message) + '</p>';
             });
         }
@@ -3055,7 +2676,7 @@
                 updateBulkBar();
                 if (isAdmin) {
                     content.innerHTML = '<div class="empty-state" style="padding:2em;margin:1em 0">' +
-                        '<p style="color:#888;margin:0 0 1em 0">No entries in this folder.</p>' +
+                        '<p style="color:var(--text-muted);margin:0 0 1em 0">No entries in this folder.</p>' +
                         '<button class="btn-add" id="btn-empty-add-entry" style="font-size:1em;padding:0.5em 1.2em">+ Add First Entry</button>' +
                         '</div>';
                     document.getElementById('btn-empty-add-entry').addEventListener('click', function() {
@@ -3083,7 +2704,7 @@
                 var hostSuffix = '';
                 if (e.jump_hosts && e.jump_hosts.length > 0) {
                     var hopNames = e.jump_hosts.map(function(h) { return h.hostname; }).join(' \u2192 ');
-                    hostSuffix = ' <span style="color:#888;font-size:0.8em" title="via ' + escapeAttr(hopNames) + '">via ' + escapeHtml(hopNames) + '</span>';
+                    hostSuffix = ' <span style="color:var(--text-muted);font-size:0.8em" title="via ' + escapeAttr(hopNames) + '">via ' + escapeHtml(hopNames) + '</span>';
                 }
                 var typeCls = 'type-' + e.session_type;
 
@@ -3098,15 +2719,15 @@
                     : '';
                 html += '<td>' + entryNameHtml(label) + credPill + '</td>';
                 var typeLabel = e.session_type.toUpperCase();
-                if (e.auth_pkg) typeLabel += ' <span style="font-size:0.75em;color:#888">(' + escapeHtml(e.auth_pkg) + ')</span>';
+                if (e.auth_pkg) typeLabel += ' <span style="font-size:0.75em;color:var(--text-muted)">(' + escapeHtml(e.auth_pkg) + ')</span>';
                 html += '<td><span class="type-badge ' + typeCls + '">' + typeLabel + '</span></td>';
                 html += '<td>' + escapeHtml(hostBase) + hostSuffix + '</td>';
                 var userCol = e.session_type === 'proxmox'
                     ? escapeHtml(e.proxmox_token_id || '')
                     : (e.username ? escapeHtml(e.username) : '');
                 var needsPrompt = (e.prompt_credentials || !e.has_credentials) && e.session_type !== 'web' && e.session_type !== 'proxmox';
-                if (needsPrompt) userCol += ' <span style="color:#888;font-size:0.8em" title="Credentials will be prompted at connect time">[prompt]</span>';
-                if (e.inherited_credentials) userCol += ' <span style="color:#888;font-size:0.8em" title="Uses the folder\'s default credentials">[folder]</span>';
+                if (needsPrompt) userCol += ' <span style="color:var(--text-muted);font-size:0.8em" title="Credentials will be prompted at connect time">[prompt]</span>';
+                if (e.inherited_credentials) userCol += ' <span style="color:var(--text-muted);font-size:0.8em" title="Uses the folder\'s default credentials">[folder]</span>';
                 html += '<td>' + userCol + '</td>';
                 var connectLabel = needsPrompt ? 'Login...' : 'Connect';
                 if (e.session_type === 'postgres' || e.session_type === 'mysql') {
@@ -3117,14 +2738,11 @@
                     + '<button class="btn-connect btn-connect-win" title="Open in a new window" data-connect-win="' + escapeAttr(e.name) + '" data-scope="' + escapeAttr(scope) + '" data-folder="' + escapeAttr(folder) + '">&#x29c9;</button></td>';
                 }
                 if (isAdmin) {
-                    // One cell for the three admin actions: three cells cost
-                    // two extra runs of cell padding on every row, which is
-                    // what pushed "delete" off the right edge at 1710px wide.
-                    html += '<td class="actions-cell">'
-                        + '<button class="btn-small" data-edit-entry="' + escapeAttr(e.name) + '" data-scope="' + escapeAttr(scope) + '" data-folder="' + escapeAttr(folder) + '" data-type="' + escapeAttr(e.session_type) + '">edit</button>'
-                        + '<button class="btn-small" data-clone-entry="' + escapeAttr(e.name) + '" data-scope="' + escapeAttr(scope) + '" data-folder="' + escapeAttr(folder) + '">clone</button>'
-                        + '<button class="btn-small" data-delete-entry="' + escapeAttr(e.name) + '" data-scope="' + escapeAttr(scope) + '" data-folder="' + escapeAttr(folder) + '">delete</button>'
-                        + '</td>';
+                    html += '<td class="actions-cell"><details class="more"><summary title="More" aria-label="More for ' + escapeAttr(label) + '">&#8943;</summary><div class="more-list">'
+                        + '<button type="button" data-edit-entry="' + escapeAttr(e.name) + '" data-scope="' + escapeAttr(scope) + '" data-folder="' + escapeAttr(folder) + '" data-type="' + escapeAttr(e.session_type) + '">Edit</button>'
+                        + '<button type="button" data-clone-entry="' + escapeAttr(e.name) + '" data-scope="' + escapeAttr(scope) + '" data-folder="' + escapeAttr(folder) + '">Clone</button>'
+                        + '<button type="button" class="danger" data-delete-entry="' + escapeAttr(e.name) + '" data-scope="' + escapeAttr(scope) + '" data-folder="' + escapeAttr(folder) + '">Delete</button>'
+                        + '</div></details></td>';
                 }
                 html += '</tr>';
             });
@@ -3938,6 +3556,20 @@
             if (e.key === 'Enter') document.getElementById('cred-connect').click();
         });
 
+        // Connect to a saved entry the way it asks for: with a credentials
+        // prompt when it has none stored, fullscreen in this tab, or a tab.
+        function connectEntry(entry, scope, folder, btn, newWindow) {
+            if ((entry.prompt_credentials || !entry.has_credentials) && entry.session_type !== 'web' && entry.session_type !== 'vdi' && entry.session_type !== 'proxmox') {
+                showCredPrompt(entry, scope, folder, btn, newWindow);
+            } else if (entry.fullscreen_on_connect && !newWindow && typeof window.rgLaunchFullscreen === 'function') {
+                // Zero-click fullscreen: fullscreen this tab on the click and
+                // load the session in a full-viewport iframe (search.js).
+                window.rgLaunchFullscreen(scope, folder, entry.name, btn);
+            } else {
+                doConnect(scope, folder, entry.name, btn, undefined, newWindow);
+            }
+        }
+
         // Connect / clone / delete / edit actions for the folder entries table.
         function handleEntryActionsClick(e) {
             var btn = e.target;
@@ -3961,17 +3593,7 @@
                     if (currentEntries[i].name === name) { entry = currentEntries[i]; break; }
                 }
 
-                // Prompt for credentials if prompt_credentials is set or no stored creds
-                // (RDP and SSH entries without passwords/keys)
-                if (entry && (entry.prompt_credentials || !entry.has_credentials) && entry.session_type !== 'web' && entry.session_type !== 'vdi' && entry.session_type !== 'proxmox') {
-                    showCredPrompt(entry, scope, folder, btn, newWindow);
-                } else if (entry && entry.fullscreen_on_connect && !newWindow && typeof window.rgLaunchFullscreen === 'function') {
-                    // Zero-click fullscreen: fullscreen this tab on the click and
-                    // load the session in a full-viewport iframe (search.js).
-                    window.rgLaunchFullscreen(scope, folder, name, btn);
-                } else {
-                    doConnect(scope, folder, name, btn, undefined, newWindow);
-                }
+                connectEntry(entry || { name: name, has_credentials: true }, scope, folder, btn, newWindow);
                 return;
             }
 
@@ -4672,7 +4294,7 @@
                 body.className = 'hop-card-body' + (hop.expanded ? ' expanded' : '');
 
                 var fpDisplay = hop.host_key_fingerprint || (hop.host_key ? 'pinned' : '');
-                var fpColor = hop.host_key ? 'color:var(--accent,#0a0)' : 'color:var(--text-muted,#888)';
+                var fpColor = hop.host_key ? 'color:var(--accent,#0a0)' : 'color:var(--text-muted,var(--text-muted))';
                 var fpLabel = hop.host_key ? fpDisplay : 'not pinned';
                 var verifyLabel = hop.host_key ? 'Re-verify' : 'Verify Host Key';
 
@@ -4682,7 +4304,7 @@
                     '<label>Password<input type="password" data-hop="' + i + '" data-field="password" value="' + escapeAttr(hop.password || '') + '"></label>' +
                     '<label>Private key (PEM)<textarea data-hop="' + i + '" data-field="private_key" rows="2" style="resize:vertical;font-size:0.85em" placeholder="-----BEGIN OPENSSH PRIVATE KEY-----">' + escapeHtml(hop.private_key || '') + '</textarea></label>' +
                     '<div style="margin-top:0.5em;display:flex;align-items:center;gap:0.6em">' +
-                        '<button type="button" class="hop-verify-btn" data-hop="' + i + '" style="padding:0.3em 0.7em;font-size:0.85em;font-family:monospace;cursor:pointer;background:var(--input,#222);color:var(--accent,#0f0);border:1px solid var(--border,#333);border-radius:3px">' + verifyLabel + '</button>' +
+                        '<button type="button" class="hop-verify-btn" data-hop="' + i + '" style="padding:0.3em 0.7em;font-size:0.85em;font-family:var(--font, system-ui, sans-serif);cursor:pointer;background:var(--input,#222);color:var(--accent,#0f0);border:1px solid var(--border,#333);border-radius:3px">' + verifyLabel + '</button>' +
                         '<span class="hop-fp" data-hop="' + i + '" style="font-size:0.8em;' + fpColor + '">' + escapeHtml(fpLabel) + '</span>' +
                     '</div>';
 
@@ -5750,7 +5372,7 @@
                 if (targetWin && !targetWin.closed) targetWin.location.href = url;
                 else window.open(url, '_blank');
                 document.getElementById('entry-modal').classList.remove('active');
-                if (vaultReady) loadActiveSessions();
+                if (vaultReady) loadRecent();
             })
             .catch(function(err) {
                 if (targetWin && !targetWin.closed) targetWin.close();
@@ -5833,13 +5455,9 @@
         // "credentials needed to connect" mode).
         var credsOnlyVars = null;
 
-        document.getElementById('my-creds-item').addEventListener('click', function() {
-            document.getElementById('user-menu').style.display = 'none';
-            openMyCredentials();
-        });
-        var _mcNav = document.getElementById('my-creds-nav');
-        if (_mcNav) _mcNav.addEventListener('click', function(e) {
+        document.getElementById('my-creds-item').addEventListener('click', function(e) {
             e.preventDefault();
+            document.getElementById('user-menu').style.display = 'none';
             openMyCredentials();
         });
         var _cbSetup = document.getElementById('creds-banner-setup');
@@ -6091,16 +5709,12 @@
                 '<br><br>This quick tour covers the essentials &mdash; you can dismiss it at any time.'
             },
             { title: 'Navigation', minRole: 1, body:
-                'The nav bar at the top links to:' +
-                '<br>&bull; <span class="onboard-hl">Connections</span> &mdash; your connection entries' +
-                '<br>&bull; <span class="onboard-hl">Sessions</span> &mdash; active and recent sessions' +
-                '<br>&bull; <span class="onboard-hl">Recordings</span> &mdash; session playback' +
-                '<br>&bull; <span class="onboard-hl">Docs</span> &mdash; built-in documentation' +
-                '<br><br>The <span class="onboard-hl">Settings</span> menu (top right) has theme selection, credential management, and this tour.'
+                'This page has your connections. <span class="onboard-hl">Recent</span> takes you back to a session you have open, or connects again.' +
+                '<br><br>Your name at the top right opens the menu: <span class="onboard-hl">My credentials</span>, the theme, and <span class="onboard-hl">Settings</span>, where everything else is.'
             },
             { title: 'My Credentials', minRole: 2, body:
                 'Some entries use credential variables like <code>$domain_username</code>. Before connecting, set your personal credentials:' +
-                '<br><br>Click <span class="onboard-hl">Settings</span> &rarr; <span class="onboard-hl">My Credentials</span> to fill in your values. They are stored encrypted on the server and applied automatically when you connect.'
+                '<br><br>Click your name &rarr; <span class="onboard-hl">My credentials</span> to fill in your values. They are stored encrypted on the server and applied automatically when you connect.'
             },
             { title: 'Connect vs Login', minRole: 2, body:
                 'Connections entries have two connection modes:' +
@@ -6125,7 +5739,7 @@
                 '<br>&bull; Create and edit <span class="onboard-hl">folders</span> with OIDC group permissions' +
                 '<br>&bull; Add, edit, clone, and delete <span class="onboard-hl">entries</span>' +
                 '<br>&bull; Configure credential variables, login scripts, and recording overrides per entry' +
-                '<br>&bull; Manage users and API tokens from the <span class="onboard-hl">Admin</span> page'
+                '<br>&bull; Manage users and API tokens in <span class="onboard-hl">Settings</span>'
             }
         ];
         var onboardCurrent = 0;
@@ -6176,7 +5790,7 @@
         });
         document.getElementById('onboard-close').addEventListener('click', function() {
             // Corner "×" skips the intro entirely and won't show again until
-            // re-triggered via Settings → Welcome Tour.
+            // re-triggered via the Welcome tour in the user menu.
             localStorage.setItem('mybastion_onboarding_dismissed', '1');
             closeOnboarding();
         });
@@ -6190,99 +5804,7 @@
             startOnboarding(currentUserRole);
         });
 
-        // ── UX (#254): selection feedback & sidebar render hygiene ──────────
-        // Everything here wraps existing functions or post-processes the DOM;
-        // renderFolders() itself is untouched.
-
-        var prefersReducedMotion = (function() {
-            try { return window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches; }
-            catch (e) { return false; }
-        })();
-        var lastShownFolderKey = null;    // "scope|path" last passed to loadEntries()
-        var sidebarRevealPending = false; // set by loadFolders(); consumed by the renderFolders wrapper
-
-        // Nearest scrollable ancestor of el, stopping at (and including) the
-        // sidebar. null when the sidebar is not its own scroll container,
-        // in which case the page scroll already handles visibility.
-        function sidebarScrollContainer(el) {
-            var sidebar = document.querySelector('.sidebar');
-            var node = el ? el.parentElement : null;
-            while (node) {
-                var oy = getComputedStyle(node).overflowY;
-                if ((oy === 'auto' || oy === 'scroll') && node.scrollHeight > node.clientHeight) return node;
-                if (node === sidebar) break;
-                node = node.parentElement;
-            }
-            return null;
-        }
-
-        // scrollIntoView({ block: 'nearest' }) confined to the sidebar's own
-        // scroll container: moves container.scrollTop only, never the page.
-        function revealSidebarRow(li) {
-            if (!li) return;
-            var box = sidebarScrollContainer(li);
-            if (!box) return;
-            var row = li.querySelector('.folder-row') || li;
-            var cr = box.getBoundingClientRect();
-            var lr = row.getBoundingClientRect();
-            if (lr.top < cr.top) box.scrollTop -= (cr.top - lr.top);
-            else if (lr.bottom > cr.bottom) box.scrollTop += Math.min(lr.bottom - cr.bottom, lr.top - cr.top);
-        }
-
-        function selectedFolderLi() {
-            return document.querySelector('#folder-list li.selected');
-        }
-
-        // Bring the entries header to the top of the viewport when it is not
-        // comfortably in view (above the viewport after scrolling a long
-        // sidebar, or pushed into the lower half by the strips above it).
-        function jumpToEntriesHeader(header) {
-            if (!header) return;
-            // Scroll the entries pane only. scrollIntoView() would also scroll
-            // every scrollable ancestor, and a body with overflow hidden can
-            // still be scrolled by script: that pushed the brand row and the
-            // nav off the top of the page.
-            var pane = header.closest('.main');
-            if (pane && pane.scrollHeight > pane.clientHeight) {
-                try {
-                    pane.scrollTo({ top: 0, behavior: prefersReducedMotion ? 'auto' : 'smooth' });
-                } catch (e) {
-                    pane.scrollTop = 0;
-                }
-            }
-        }
-
-        // Replay the .changed animation on the entries header.
-        function flashEntriesHeader(header) {
-            if (!header) return;
-            header.classList.remove('changed');
-            void header.offsetWidth; // restart keyframes
-            header.classList.add('changed');
-            clearTimeout(header._rgChangedTimer);
-            // Fallback clear: with reduced motion the animation is disabled so
-            // no animationend fires; otherwise animationend clears it earlier.
-            header._rgChangedTimer = setTimeout(function() { header.classList.remove('changed'); }, 900);
-        }
-        (function() {
-            var header = document.getElementById('entries-header');
-            if (!header) return;
-            header.addEventListener('animationend', function(e) {
-                // The title finishes first; clear when the (longer) border
-                // flash ends so both animations complete.
-                if (e.animationName === 'rg-header-flash') header.classList.remove('changed');
-            });
-        })();
-
-        // Called by loadEntries() for every folder it shows. Only a change of
-        // folder (after one has already been shown) gets the jump + flash.
-        function announceFolderShown(key, header) {
-            var prev = lastShownFolderKey;
-            lastShownFolderKey = key;
-            if (prev === null || prev === key) return;
-            flashEntriesHeader(header);
-            jumpToEntriesHeader(header);
-            revealSidebarRow(selectedFolderLi());
-        }
+        // ── Tree rendering helpers ──────────
 
         // Skeleton placeholder shown while entries are fetched (never for the
         // cached path). Same table class and column count as renderEntries().
@@ -6291,7 +5813,7 @@
             var html = '<table class="entries-table skeleton" aria-busy="true" aria-label="Loading entries"><thead><tr>';
             if (isAdmin) html += '<th class="sel-cell"><span class="sk-bar sk-check"></span></th>';
             cols.forEach(function(c) { html += '<th>' + c + '</th>'; });
-            if (isAdmin) html += '<th></th><th></th><th></th>';
+            if (isAdmin) html += '<th></th>';
             html += '</tr></thead><tbody>';
             for (var i = 0; i < 4; i++) {
                 html += '<tr>';
@@ -6301,7 +5823,7 @@
                         '<td><span class="sk-bar"></span></td>' +
                         '<td><span class="sk-bar"></span></td>' +
                         '<td class="connect-cell"><span class="sk-bar sk-btn"></span></td>';
-                if (isAdmin) html += '<td></td><td></td><td></td>';
+                if (isAdmin) html += '<td></td>';
                 html += '</tr>';
             }
             return html + '</tbody></table>';
@@ -6332,39 +5854,14 @@
             badge.title = n + ' entr' + (n === 1 ? 'y' : 'ies');
         }
 
-        // Wrap renderFolders(): preserve the sidebar's scroll position across
-        // a rebuild, and reveal the selected row (within the sidebar only)
-        // when the selection changed or a tree reload asked for it.
+        // Wrap renderFolders(): emptying the tree for a rebuild would scroll
+        // the page up.
         var __renderFolders = renderFolders;
-        var __lastRenderedSelKey = null;
         renderFolders = function() {
-            var boxes = [];
-            var node = document.getElementById('folder-list');
-            while (node) {
-                if (node.scrollTop) boxes.push({ el: node, top: node.scrollTop });
-                if (node.classList && node.classList.contains('sidebar')) break;
-                node = node.parentElement;
-            }
-            var result = __renderFolders.apply(this, arguments);
-            boxes.forEach(function(b) { b.el.scrollTop = b.top; });
-            var selKey = selectedFolder ? folderKey(selectedFolder.scope, folderPath(selectedFolder)) : null;
-            var li = selectedFolderLi();
-            if (li && (sidebarRevealPending || selKey !== __lastRenderedSelKey)) {
-                sidebarRevealPending = false;
-                revealSidebarRow(li);
-            }
-            __lastRenderedSelKey = selKey;
-            return result;
+            var top = window.scrollY;
+            __renderFolders();
+            if (window.scrollY !== top) window.scrollTo(0, top);
         };
-
-        // Wrap loadFolders(): after a tree (re)build the selected row should
-        // be visible in the sidebar. Arguments pass through untouched.
-        var __loadFolders = loadFolders;
-        loadFolders = function() {
-            sidebarRevealPending = true;
-            return __loadFolders.apply(this, arguments);
-        };
-        // ── end UX (#254) ────────────────────────────────────────────────────
 
         // ── UX (#254): folder filter + keyboard navigation ──────────────────
         // Post-processes the tree that renderFolders() builds (it never edits

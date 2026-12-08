@@ -1,3 +1,4 @@
+// Changed for My Bastion (2026). Derived from sol1/rustguac, Apache-2.0; see NOTICE.
 //! Recording rotation and disk-space management.
 //!
 //! Provides functions to:
@@ -33,6 +34,28 @@ pub struct RecordingMeta {
     /// Session type (ssh, rdp, vnc, web).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub session_type: Option<String>,
+}
+
+/// How the owner of a session a person's own AI client opened begins: the
+/// display of `AuthIdentity::AiUser`, up to the client's name.
+pub fn ai_owner_prefix(email: &str) -> String {
+    format!("user:{email} via ai:")
+}
+
+/// Whether `identity` may see a recording owned by `owner` (its `.meta`
+/// user). Admins see every recording; anyone else only those of sessions
+/// their own AI client opened.
+pub fn may_see(identity: &crate::auth::AuthIdentity, owner: Option<&str>) -> bool {
+    if identity.has_role("admin") {
+        return true;
+    }
+    let crate::auth::AuthIdentity::User { email, .. } = identity else {
+        return false;
+    };
+    let prefix = ai_owner_prefix(email);
+    owner
+        .and_then(|o| o.get(..prefix.len()))
+        .is_some_and(|start| start.eq_ignore_ascii_case(&prefix))
 }
 
 /// Get the disk usage percentage for the filesystem containing `path`.

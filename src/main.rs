@@ -1153,7 +1153,7 @@ async fn run_server(config: Config, database: Db) {
     let theme_data = {
         // Load built-in themes merged with any user themes from
         // <static_path>/themes/*.toml (see config::load_themes). When [theme]
-        // is absent, resolve_with defaults preset to "aurora" — same outcome
+        // is absent, resolve_with defaults preset to "light" — same outcome
         // as "[theme]\n" (empty section).
         let themes = crate::config::load_themes(&static_path);
         let (admin_preset, admin_colors) = config
@@ -1579,6 +1579,7 @@ async fn run_server(config: Config, database: Db) {
             delete(api::delete_group_mapping),
         )
         .route("/api/me", get(api::me))
+        .route("/api/me/recent", get(api::my_recent))
         .merge(account_routes)
         .route("/api/admin/sso", get(sso::get_settings))
         .route("/api/admin/sso", delete(sso::turn_off))

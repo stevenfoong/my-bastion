@@ -19,7 +19,7 @@ test('set up, test, then use', async ({ page }) => {
         },
         'POST /api/admin/sso/activate': () => { state = { ...off, enabled: true, settings }; return { ok: true }; }
     } });
-    await page.goto('/admin.html');
+    await page.goto('/admin.html#sso');
     await settle(page);
     await expect(page.locator('#sso-state')).toHaveText('Off.');
     await expect(page.locator('#sso-off-btn')).toBeHidden();
@@ -61,7 +61,7 @@ test('settings that would lock everyone out cannot be used', async ({ page }) =>
         'GET /api/admin/sso': { ...off, trial: { settings, by: 'x', mine: true, email: 'a@b.c', name: '', groups: [],
             account: 'none', role: null, safe: false } }
     } });
-    await page.goto('/admin.html');
+    await page.goto('/admin.html#sso');
     await settle(page);
     await expect(page.locator('#sso-trial-text')).toContainText('no admin could sign in afterwards');
     await expect(page.locator('#sso-activate-btn')).toBeHidden();
@@ -70,7 +70,7 @@ test('settings that would lock everyone out cannot be used', async ({ page }) =>
 test('an old sign-in must be confirmed, and the config file locks the page', async ({ page }) => {
     let state = { ...off, fresh: false };
     await installApi(page, { routes: { 'GET /api/admin/sso': () => state } });
-    await page.goto('/admin.html');
+    await page.goto('/admin.html#sso');
     await settle(page);
     await expect(page.locator('#sso-again-btn')).toBeVisible();
     await expect(page.locator('#sso-form')).toBeHidden();

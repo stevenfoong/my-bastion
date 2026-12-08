@@ -19,7 +19,7 @@ test('agents are listed, created with their key shown once, and disabled', async
             'POST /api/admin/ai-agents/nightly/disable': { ok: true }
         }
     });
-    await page.goto('/admin.html');
+    await page.goto('/admin.html#ai-agents');
     await settle(page);
 
     const rows = page.locator('#agents-body tr');
@@ -53,7 +53,7 @@ test('admins see AI sessions and can end them all', async ({ page }) => {
         }
     });
     page.on('dialog', d => d.accept());
-    await page.goto('/admin.html');
+    await page.goto('/admin.html#ai-agents');
     await settle(page);
     await expect(page.locator('#ai-sessions-body tr')).toHaveCount(1);
     await expect(page.locator('#ai-sessions-body')).toContainText('shared/lab/desk');
@@ -93,6 +93,7 @@ test('a folder\'s AI mode is loaded, saved, and left alone until loaded', async 
     await page.goto('/connections.html');
     await settle(page);
     await page.locator('.folder-row').filter({ hasText: /Pizzeria/ }).first().click();
+    await page.locator('#folder-more > summary').click();
     await page.locator('#btn-edit-folder').click();
     await expect(page.locator('#fm-ai-mode')).toHaveValue('approve');
     await page.locator('#fm-ai-mode').selectOption('auto');

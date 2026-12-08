@@ -141,8 +141,11 @@ export async function installApi(page, options = {}) {
 
         // ── identity ──
         if (path === '/api/me') return route.fulfill(json({
-            name: 'tester@example.com', role, groups: ['everyone'], vault_enabled: true, vault_configured: true
+            name: 'tester@example.com', role, groups: ['everyone'], vault_enabled: true, vault_configured: true,
+            recordings: role === 'admin'
         }));
+        if (path === '/api/me/recent') return route.fulfill(json([]));
+        if (path === '/api/approvals') return route.fulfill(json({ to_decide: [], mine: [] }));
         if (path === '/api/auth/status') return route.fulfill(json({
             oidc_enabled: false, drive_configured: false, theme: 'dark'
         }));

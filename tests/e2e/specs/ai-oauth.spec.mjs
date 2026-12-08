@@ -25,7 +25,7 @@ test('admins approve a waiting AI client and revoke a grant', async ({ page }) =
             }
         }
     });
-    await page.goto('/admin.html');
+    await page.goto('/admin.html#ai-agents');
     await settle(page);
     const row = page.locator('tr[data-client="Claude"]');
     await expect(row).toContainText('pending');

@@ -24,10 +24,8 @@ One spec per change, named after the branch that introduced it:
 | spec | pins |
 |---|---|
 | `tables-1710` | #252: no horizontal overflow at 1710px on Connections, Recordings and Reports, with short and with long unbreakable names |
-| `connections-sidebar` | #254: independent sidebar scroll, selected row marked and kept in view |
 | `connections-folder-filter` | #254: live filter box, ARIA tree, arrow keys, `f` shortcut |
-| `connections-app-shell` | #254: clipped body, two scroll panes, folder change scrolls the pane not the page |
-| `role-nav` | one nav on every page, gated by `data-role-level` |
+| `role-nav` | no Settings list on the home page, the same one everywhere else, gated by role; Recordings link; approvals badge |
 | `sessions-adhoc-modal` | #295: Sessions has no ad-hoc form or button of its own; the global button there opens the editor on Connections |
 | `adhoc-button` | #295: search.js's Connect to a host beside the box on every search page, for poweruser and admin, in place on Connections and via `#adhoc` elsewhere; never for operator, viewer, signed out or on the login page; gone on expiry and logout; shown without Vault; API key confirmed first |
 | `facet-filters` | shared facets narrow lists, persist, combine with search |
@@ -37,6 +35,7 @@ One spec per change, named after the branch that introduced it:
 | `search-under-modals` | a page modal (the ad-hoc editor included) covers the search box |
 | `zero-click-fullscreen` | #257: same-tab iframe sized from the measured viewport |
 | `connections-adhoc` | #295: Connect to a host opens the entry editor in ad-hoc mode (no name, Connect for Save, entry-only options hidden for non-admins), offers the caller's credential variable names, posts to `/api/addressbook/adhoc/connect` and never `/api/sessions`; ephemeral keypair; missing variable named; admin Save as entry keeps `$var` references; works without Vault and from `#adhoc`; no button for operators |
+| `connections-home` | Recent (four names, back to an open window, end a session), folders open in place one at a time |
 | `password-login` | first admin account, every step of a password sign-in, `?next=` stays on this server, My account (2FA, password), passwords on the Admin page |
 | `sso-settings` | single sign-on on the Admin page: tested before used, errors, lock-out, old sign-in, locked by the config file |
 | `recordings-mp4` | #241: the mp4 button converts, shows progress and downloads; refused while live; hidden without server support |

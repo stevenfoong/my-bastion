@@ -173,6 +173,7 @@ test('logging out forgets the cached index before the login page shows', async (
     await expect(page.locator('#rg-search')).toBeEnabled();
     expect(await cacheKeys(page)).toEqual([IDX_KEY, VER_KEY, WHO_KEY]);
     signedIn = false;
+    await page.locator('#user-menu-btn').click();
     await page.locator('#logout-item').click();
     await page.waitForURL(/\/(index\.html)?$/);
     await settle(page);

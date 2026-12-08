@@ -23,7 +23,7 @@ test('typed lines are listed with their flags and filtered', async ({ page }) =>
                 url.searchParams.get('alerts') === 'true' ? rows.filter(r => r.policy) : rows
         }
     });
-    await page.goto('/admin.html');
+    await page.goto('/admin.html#ssh-commands');
     await settle(page);
 
     const body = page.locator('#cmd-body');
@@ -44,7 +44,7 @@ test('typed lines are listed with their flags and filtered', async ({ page }) =>
 
 test('an empty log says so', async ({ page }) => {
     await installApi(page, { routes: { 'GET /api/admin/ssh-commands': [] } });
-    await page.goto('/admin.html');
+    await page.goto('/admin.html#ssh-commands');
     await settle(page);
     await expect(page.locator('#no-cmd')).toBeVisible();
 });
