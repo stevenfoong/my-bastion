@@ -263,7 +263,7 @@ chmod 600 .env
 | `MYBASTION_HOSTNAME` | `mybastion` | Recommended, before the first start: the name or IP address you open in the browser. It goes in the self-signed certificate, which is made once. |
 | `MYBASTION_VERSION` | `latest` | To stay on one release, such as `2.0.2`. |
 | `MYBASTION_PORT` | `8089` | When 8089 is taken. `127.0.0.1:8089` listens on this machine only, for a reverse proxy on it. |
-| `OIDC_CLIENT_SECRET` | none | Single sign-on only, with `[oidc]` in `mybastion.toml`. |
+| `OIDC_CLIENT_SECRET` | none | Single sign-on only, with `[oidc]` in `mybastion.toml`. Not needed when you set it up on the Admin page. |
 | `RUST_LOG` | `info` | `debug` when troubleshooting. |
 
 - After a change, run `docker compose up -d`. `docker compose restart` does

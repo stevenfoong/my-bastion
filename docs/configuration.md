@@ -111,7 +111,7 @@ Signing in with an email and a password. On by default, without this section; no
 
 ## `[oidc]` section
 
-Enables OpenID Connect authentication. When configured, the web UI shows a login button. Passwords and API keys continue to work alongside OIDC.
+Enables OpenID Connect authentication. Single sign-on can also be set up [on the Admin page](integrations.md#setup-on-the-admin-page); with this section in the file, the file wins and the page is locked. When configured, the web UI shows a login button. Passwords and API keys continue to work alongside OIDC.
 
 | Key | Default | Description |
 |-----|---------|-------------|

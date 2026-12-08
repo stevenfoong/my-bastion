@@ -762,7 +762,7 @@ pub struct McpConfig {
 }
 
 /// `[mcp.oauth]`: the bastion as an OAuth 2.1 authorization server for MCP
-/// clients, on top of the `[oidc]` login. Needs `[oidc]`.
+/// clients, on top of the single sign-on login (`[oidc]` or the Admin page).
 #[derive(Debug, Deserialize, Clone)]
 pub struct OAuthConfig {
     #[serde(default)]

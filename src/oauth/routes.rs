@@ -31,7 +31,8 @@ use crate::api::ConnectionsState;
 use crate::auth::AuthIdentity;
 use crate::config::OAuthConfig;
 use crate::db::Db;
-use crate::oidc::{IdpError, OidcState};
+use crate::oidc::IdpError;
+use crate::sso::Sso;
 
 /// How long a consent screen may wait for its answer.
 const CONSENT_SECS: u64 = 600;
@@ -42,17 +43,17 @@ pub struct OAuthState {
     pub cfg: OAuthConfig,
     pub db: Db,
     pub conns: ConnectionsState,
-    pub oidc: OidcState,
+    pub sso: Sso,
     consents: Mutex<HashMap<String, Consent>>,
 }
 
 impl OAuthState {
-    pub fn new(cfg: OAuthConfig, db: Db, conns: ConnectionsState, oidc: OidcState) -> Arc<Self> {
+    pub fn new(cfg: OAuthConfig, db: Db, conns: ConnectionsState, sso: Sso) -> Arc<Self> {
         Arc::new(OAuthState {
             cfg,
             db,
             conns,
-            oidc,
+            sso,
             consents: Mutex::new(HashMap::new()),
         })
     }
@@ -349,6 +350,13 @@ pub async fn authorize(
         Err(e) => return fail("invalid_scope", &e),
     };
 
+    let Some(oidc) = s.sso.current() else {
+        return error_page(
+            StatusCode::SERVICE_UNAVAILABLE,
+            "AI clients need single sign-on, which is not set up on this server.",
+        );
+    };
+
     // Sign in, through the identity provider, with a login that keeps its
     // refresh token for this grant.
     let here = uri
@@ -359,7 +367,7 @@ pub async fn authorize(
     let Some((session, user)) = browser_user(&s.db, &headers).await else {
         return Redirect::to(&login).into_response();
     };
-    let Some(idp_refresh) = s.oidc.take_kept_refresh(&session).await else {
+    let Some(idp_refresh) = oidc.take_kept_refresh(&session).await else {
         // Signed in, but not by a login made for this: go through the
         // provider once more (seamless while its own session lasts).
         return Redirect::to(&login).into_response();
@@ -735,7 +743,11 @@ async fn refresh_grant(s: &OAuthState, f: TokenForm) -> Response {
                 )
             }
         };
-        match s.oidc.refresh_identity(&idp_rt).await {
+        let asked = match s.sso.current() {
+            Some(oidc) => oidc.refresh_identity(&idp_rt).await,
+            None => Err(IdpError::Unavailable("single sign-on is off".into())),
+        };
+        match asked {
             Ok(r) => {
                 if r.email
                     .as_deref()

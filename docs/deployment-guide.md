@@ -215,6 +215,8 @@ This enables AVC 4:4:4, 60 FPS, desktop composition, and GPU encoding.
 
 ### OIDC Single Sign-On (recommended)
 
+Set it up under **Admin > Single sign-on** ([how](integrations.md#setup-on-the-admin-page)), or in the configuration file, which locks it:
+
 Add to `mybastion.toml`:
 
 ```toml

@@ -5,7 +5,28 @@
 
 My Bastion supports OpenID Connect for user authentication. Any OIDC provider works: Authentik, Keycloak, Okta, Azure AD, Google, etc.
 
-### Setup
+### Setup on the Admin page
+
+Under **Admin > Single sign-on**. No file to edit and no restart:
+
+1. Create an application (a "client") at your provider, with the redirect URI the page shows: `https://your-host/auth/callback`.
+2. Enter the issuer URL, client ID and client secret.
+3. Choose who may sign in. The default is only people in the Users list. "Everyone the provider lets in" makes an account at the first sign-in; do not choose it with a public provider such as Google, where that can be anyone in the world.
+4. Press **Test sign-in**. Your provider's sign-in page opens and brings you back. The page then shows who you signed in as, the groups the provider sent, and what that person could do here. The test signs nobody in.
+5. Press **Use these settings**. Until then nothing changes, so a typo cannot break signing in.
+
+How it is protected:
+
+- Changing anything needs an admin who signed in within the last 15 minutes, or an API key.
+- A change after which no admin could sign in is refused. Give an admin a [password](roles-and-access-control.md#password-accounts) to be safe.
+- The client secret is kept encrypted in the secret store. It is not shown again, and never sent to another provider than the one it was entered for.
+- Every change is in the policy audit log.
+
+To lock the settings, put them in the configuration file instead, as below: `[oidc]` there wins, and the Admin page then only shows them. A private CA for the provider (`ca_cert`) can only be set there.
+
+Moving to a different provider: everyone's account is tied to the old one, see [Moving to a different identity provider](roles-and-access-control.md#moving-to-a-different-identity-provider).
+
+### Setup in the configuration file
 
 1. **Register an application** with your OIDC provider
 2. Set the redirect URI to `https://your-host/auth/callback`

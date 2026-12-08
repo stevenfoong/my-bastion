@@ -7,6 +7,7 @@ use crate::connections::{
 };
 use crate::db::{self, Db};
 use crate::session::{CreateSessionRequest, SessionManager, SessionType};
+use crate::sso::Sso;
 use axum::{
     body::Body,
     extract::{ConnectInfo, Path, Query, State},
@@ -733,6 +734,7 @@ pub async fn system_status(
     identity: Option<Extension<AuthIdentity>>,
     Extension(database): Extension<Db>,
     Extension(vault_configured): Extension<StoreConfigured>,
+    Extension(sso): Extension<Sso>,
 ) -> impl IntoResponse {
     if !identity
         .as_ref()
@@ -802,7 +804,7 @@ pub async fn system_status(
     };
 
     // OIDC configured
-    let oidc_configured = manager.config().oidc.is_some();
+    let oidc_configured = sso.enabled();
 
     // Drive configured
     let drive_configured = manager.config().drive.is_some();
@@ -843,8 +845,7 @@ pub async fn system_status(
 
 /// GET /api/auth/status — Returns whether OIDC is enabled. No auth required.
 pub async fn auth_status(
-    Extension(oidc_enabled): Extension<OidcEnabled>,
-    Extension(oidc): Extension<OidcHandle>,
+    Extension(sso): Extension<Sso>,
     Extension(site_title): Extension<SiteTitle>,
     Extension(theme): Extension<ThemeData>,
     Extension(drive_configured): Extension<DriveConfigured>,
@@ -857,7 +858,9 @@ pub async fn auth_status(
     // startup and nobody has logged in since), kick off a background discovery
     // so the cache warms and a subsequent poll flips availability — no user
     // click required for recovery.
-    let oidc_available = match oidc.0 {
+    let oidc = sso.current();
+    let oidc_enabled = oidc.is_some();
+    let oidc_available = match oidc {
         Some(state) => {
             let ready = state.is_ready().await;
             if !ready {
@@ -869,12 +872,12 @@ pub async fn auth_status(
     };
 
     let mut resp = json!({
-        "oidc_enabled": oidc_enabled.0,
+        "oidc_enabled": oidc_enabled,
         "oidc_available": oidc_available,
         // Show the password form; offer to make the first account.
         "password_login": password_login.0 && has_passwords,
         "password_accounts": password_login.0,
-        "setup_needed": password_login.0 && !has_admin && !oidc_enabled.0,
+        "setup_needed": password_login.0 && !has_admin && !oidc_enabled,
         "site_title": site_title.0,
         "drive_configured": drive_configured.configured,
         // Lets the entry editor hide file transfer from ad-hoc users below
@@ -909,10 +912,6 @@ pub struct ThemeData {
     pub presets: std::collections::HashMap<String, crate::config::ThemeColors>,
 }
 
-/// Marker for whether OIDC is configured.
-#[derive(Clone)]
-pub struct OidcEnabled(pub bool);
-
 /// Whether `[password_login]` is on.
 #[derive(Clone)]
 pub struct PasswordLoginEnabled(pub bool);
@@ -931,12 +930,6 @@ async fn password_accounts(database: Db) -> (bool, bool) {
     .await
     .unwrap_or((false, true))
 }
-
-/// Handle to the live OIDC state (`None` when OIDC is not configured). Lets the
-/// status endpoint report current provider *availability* (metadata discovered)
-/// distinct from whether OIDC is merely configured.
-#[derive(Clone)]
-pub struct OidcHandle(pub Option<crate::oidc::OidcState>);
 
 /// Marker for whether Vault is configured (has [vault] in config).
 /// Distinct from ConnectionsState which tracks whether it's currently connected.
@@ -7384,7 +7377,7 @@ pub async fn quick_connect(
     identity: Option<Extension<AuthIdentity>>,
     trusted: Option<Extension<TrustedProxies>>,
     Extension(vault): Extension<ConnectionsState>,
-    Extension(oidc_enabled): Extension<OidcEnabled>,
+    Extension(sso): Extension<Sso>,
     Extension(password_login): Extension<PasswordLoginEnabled>,
     Extension(database): Extension<Db>,
     request: axum::extract::Request,
@@ -7412,7 +7405,7 @@ pub async fn quick_connect(
             if password_login.0 && password_accounts(database).await.0 {
                 return Redirect::temporary(&format!("/?next={}", encoded)).into_response();
             }
-            if oidc_enabled.0 {
+            if sso.enabled() {
                 return Redirect::temporary(&format!("/auth/login?next={}", encoded))
                     .into_response();
             }

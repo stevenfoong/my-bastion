@@ -1,8 +1,10 @@
 // Changed for My Bastion (2026). Derived from sol1/rustguac, Apache-2.0; see NOTICE.
 //! OIDC authentication — login, callback, logout handlers.
 
+use crate::api::ConnectionsState;
 use crate::config::OidcConfig;
 use crate::db::{self, Db};
+use crate::sso::Sso;
 use axum::{
     extract::{Query, State},
     http::{header, StatusCode},
@@ -10,7 +12,7 @@ use axum::{
     Extension,
 };
 use openidconnect::{
-    core::{CoreClient, CoreProviderMetadata, CoreResponseType},
+    core::{CoreClient, CoreIdToken, CoreIdTokenClaims, CoreProviderMetadata, CoreResponseType},
     AuthType, AuthenticationFlow, AuthorizationCode, ClientId, ClientSecret, CsrfToken,
     EndpointMaybeSet, EndpointNotSet, EndpointSet, IssuerUrl, Nonce, PkceCodeChallenge,
     PkceCodeVerifier, RedirectUrl, Scope, TokenResponse,
@@ -83,6 +85,9 @@ pub struct OidcState {
     client: LazyClient,
     pub http_client: openidconnect::reqwest::Client,
     pub config: OidcConfig,
+    /// Where the client secret is when it is not in `config`: the secret
+    /// store, which may not be reachable yet when the server starts.
+    stored_secret: Option<(ConnectionsState, String)>,
     /// Auth session TTL in seconds.
     pub session_ttl_secs: u64,
     /// Pending OIDC flows: state -> (pkce_verifier, nonce, created_at)
@@ -93,21 +98,148 @@ pub struct OidcState {
     discovering: Arc<std::sync::atomic::AtomicBool>,
 }
 
+/// A sign-in to send to the provider.
+pub struct Begun {
+    pub url: String,
+    /// Comes back with the sign-in; `state_cookie` ties it to the browser.
+    pub state: String,
+}
+
+/// The cookie that ties a sign-in to the browser that started it.
+pub fn state_cookie(state: &str) -> String {
+    format!("mybastion_oidc_state={state}; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=600")
+}
+
 impl OidcState {
+    pub fn with_stored_secret(mut self, conns: ConnectionsState, name: String) -> Self {
+        self.stored_secret = Some((conns, name));
+        self
+    }
+
+    pub async fn client_secret(&self) -> Result<String, String> {
+        if let Some(secret) = &self.config.client_secret {
+            return Ok(secret.clone());
+        }
+        let Some((conns, name)) = &self.stored_secret else {
+            return Err("OIDC client_secret missing".into());
+        };
+        conns
+            .get_server_secret(name)
+            .await
+            .map_err(|e| format!("cannot read the client secret: {e}"))?
+            .ok_or_else(|| "the client secret is not in the secret store".into())
+    }
+
+    /// Take the PKCE verifier and nonce a sign-in was started with.
+    pub async fn take_pending(&self, state: &str) -> Option<(PkceCodeVerifier, Nonce)> {
+        let entry = self.pending.lock().await.remove(state);
+        entry.map(|(verifier, nonce, _)| (verifier, nonce))
+    }
+
+    /// Start a sign-in. `offline` asks for a refresh token.
+    pub async fn begin(&self, offline: bool) -> Result<Begun, String> {
+        // Resolve the client lazily — this is the point where a provider that
+        // was unreachable at startup gets re-discovered.
+        let client = self.client().await?;
+        let (pkce_challenge, pkce_verifier) = PkceCodeChallenge::new_random_sha256();
+        let mut auth_request = client
+            .authorize_url(
+                AuthenticationFlow::<CoreResponseType>::AuthorizationCode,
+                CsrfToken::new_random,
+                Nonce::new_random,
+            )
+            .add_scope(Scope::new("openid".to_string()))
+            .add_scope(Scope::new("email".to_string()))
+            .add_scope(Scope::new("profile".to_string()))
+            .set_pkce_challenge(pkce_challenge);
+
+        // Request any extra scopes configured (e.g. "groups")
+        for scope in &self.config.extra_scopes {
+            auth_request = auth_request.add_scope(Scope::new(scope.clone()));
+        }
+        if offline
+            && !self
+                .config
+                .extra_scopes
+                .iter()
+                .any(|s| s == "offline_access")
+        {
+            auth_request = auth_request.add_scope(Scope::new("offline_access".to_string()));
+        }
+        let (url, csrf_token, nonce) = auth_request.url();
+
+        // Store PKCE verifier + nonce keyed by CSRF state, and evict stale entries
+        let state = csrf_token.secret().clone();
+        let mut pending = self.pending.lock().await;
+        let cutoff = Instant::now() - std::time::Duration::from_secs(600);
+        pending.retain(|_, (_, _, created)| *created > cutoff);
+        pending.insert(state.clone(), (pkce_verifier, nonce, Instant::now()));
+        Ok(Begun {
+            url: url.to_string(),
+            state,
+        })
+    }
+
+    /// Verify an ID token. One signed with a key not seen before makes us ask
+    /// the provider for its keys again, once: providers change them. A
+    /// refreshed ID token carries no nonce (`None`).
+    async fn verify(
+        &self,
+        id_token: &CoreIdToken,
+        nonce: Option<&Nonce>,
+    ) -> Result<CoreIdTokenClaims, IdpError> {
+        let check = |d: &Discovered| {
+            let verifier = d.client.id_token_verifier();
+            match nonce {
+                Some(n) => id_token.claims(&verifier, n).cloned(),
+                None => id_token
+                    .claims(&verifier, |_: Option<&Nonce>| Ok(()))
+                    .cloned(),
+            }
+            .map_err(|e| error_chain(&e))
+        };
+        let mut found = self.discovered().await.map_err(IdpError::Unavailable)?;
+        let mut result = check(&found);
+        let (alg, kid) = jwt_header_alg_kid(&id_token.to_string());
+        let is_new = |d: &Discovered| {
+            kid.as_deref()
+                .is_some_and(|k| !d.key_ids.iter().any(|known| known == k))
+        };
+        if result.is_err() && is_new(&found) {
+            tracing::info!("The ID token is signed with a new key: asking the provider again");
+            found = discover_client(&self.config, &self.client_secret().await, &self.http_client)
+                .await
+                .map_err(IdpError::Unavailable)?;
+            *self.client.write().await = Some(found.clone());
+            result = check(&found);
+        }
+        result.map_err(|e| {
+            // The token's key id and algorithm are header fields, not secrets.
+            tracing::error!(
+                error = %e,
+                token_alg = alg.as_deref().unwrap_or("?"),
+                token_kid = kid.as_deref().unwrap_or("?"),
+                provider_keys = ?found.key_ids,
+                "OIDC ID token verification failed"
+            );
+            if is_new(&found) {
+                tracing::error!(
+                    "The ID token is signed with a key the provider does not publish. On \
+                     Microsoft Entra ID, an app with claims mapping or a custom signing \
+                     certificate signs with an app-specific key that is only listed under the \
+                     ?appid=<client-id> key set."
+                );
+            }
+            IdpError::Revoked(format!("ID token verification failed: {e}"))
+        })
+    }
+
     /// Return a ready OIDC client, discovering provider metadata on first use
     /// (and re-attempting after a prior failure). The result is cached so
     /// steady-state logins pay no discovery cost. Concurrent callers during a
     /// cold start share a single discovery via the write lock.
     pub async fn client(&self) -> Result<OidcClient, String> {
         self.discovered().await.map(|d| d.client)
-    }
-
-    /// Key ids in the provider's signing key set as last discovered.
-    pub async fn provider_key_ids(&self) -> Arc<Vec<String>> {
-        match self.client.read().await.as_ref() {
-            Some(d) => d.key_ids.clone(),
-            None => Arc::new(Vec::new()),
-        }
     }
 
     async fn discovered(&self) -> Result<Discovered, String> {
@@ -120,7 +252,8 @@ impl OidcState {
         if let Some(d) = guard.clone() {
             return Ok(d);
         }
-        let d = discover_client(&self.config, &self.http_client).await?;
+        let d =
+            discover_client(&self.config, &self.client_secret().await, &self.http_client).await?;
         *guard = Some(d.clone());
         tracing::info!(
             keys = d.key_ids.len(),
@@ -192,10 +325,7 @@ impl OidcState {
             refresh_token: resp.refresh_token().map(|t| t.secret().clone()),
         };
         if let Some(id_token) = resp.id_token() {
-            // A refreshed ID token carries no nonce.
-            let claims = id_token
-                .claims(&client.id_token_verifier(), |_: Option<&Nonce>| Ok(()))
-                .map_err(|e| IdpError::Revoked(format!("ID token verification failed: {}", e)))?;
+            let claims = self.verify(id_token, None).await?;
             out.email = claims.email().map(|e| e.to_string());
             out.groups = Some(extract_groups_from_jwt(
                 &id_token.to_string(),
@@ -217,8 +347,10 @@ impl OidcState {
 /// this is what fails when the provider (e.g. Authelia) is unreachable.
 async fn discover_client(
     config: &OidcConfig,
+    client_secret: &Result<String, String>,
     http_client: &openidconnect::reqwest::Client,
 ) -> Result<Discovered, String> {
+    let client_secret = client_secret.clone()?;
     let issuer_url = IssuerUrl::new(config.issuer_url.clone())
         .map_err(|e| format!("Invalid issuer URL: {}", e))?;
 
@@ -226,20 +358,12 @@ async fn discover_client(
         .await
         .map_err(|e| friendly_discovery_error(&format!("{:?}", e)))?;
 
-    // client_secret is validated at config-load time when [oidc] is
-    // configured (Config::load), so reaching this point with None
-    // means we were called with a partially-constructed config; treat
-    // that as a programming error rather than a user-facing one.
     let key_ids: Vec<String> = provider_metadata
         .jwks()
         .keys()
         .iter()
         .filter_map(|k| openidconnect::JsonWebKey::key_id(k).map(|id| id.to_string()))
         .collect();
-    let client_secret = config
-        .client_secret
-        .clone()
-        .ok_or_else(|| "OIDC client_secret missing at startup".to_string())?;
     let client = CoreClient::from_provider_metadata(
         provider_metadata,
         ClientId::new(config.client_id.clone()),
@@ -256,11 +380,9 @@ async fn discover_client(
     })
 }
 
-/// Initialize OIDC state. Builds the HTTP client (fatal config errors here —
-/// e.g. a bad CA cert — disable SSO), then makes a best-effort attempt to
-/// discover provider metadata. Discovery failure is non-fatal: SSO stays
-/// enabled and discovery is retried on the first login.
-pub async fn init_oidc(config: &OidcConfig, session_ttl_secs: u64) -> Result<OidcState, String> {
+/// Build the OIDC state, without talking to the provider. Fails on settings
+/// that cannot work, such as a bad CA certificate.
+pub fn build(config: &OidcConfig, session_ttl_secs: u64) -> Result<OidcState, String> {
     let mut builder = openidconnect::reqwest::ClientBuilder::new()
         .redirect(openidconnect::reqwest::redirect::Policy::none())
         // Bound discovery/token requests so a hung or unreachable provider can't
@@ -297,15 +419,23 @@ pub async fn init_oidc(config: &OidcConfig, session_ttl_secs: u64) -> Result<Oid
         .build()
         .map_err(|e| format!("Failed to build HTTP client: {}", e))?;
 
-    let state = OidcState {
+    Ok(OidcState {
         client: Arc::new(RwLock::new(None)),
         http_client,
         config: config.clone(),
+        stored_secret: None,
         session_ttl_secs,
         pending: Arc::new(Mutex::new(std::collections::HashMap::new())),
         kept: Arc::new(Mutex::new(std::collections::HashMap::new())),
         discovering: Arc::new(std::sync::atomic::AtomicBool::new(false)),
-    };
+    })
+}
+
+/// Initialize OIDC from the configuration file: build the state, then make a
+/// best-effort attempt to discover provider metadata. Discovery failure is
+/// non-fatal: SSO stays enabled and discovery is retried on the first login.
+pub async fn init_oidc(config: &OidcConfig, session_ttl_secs: u64) -> Result<OidcState, String> {
+    let state = build(config, session_ttl_secs)?;
 
     // Best-effort eager discovery so the first login is fast and startup logs
     // reflect provider reachability. A failure here is non-fatal: SSO remains
@@ -331,62 +461,21 @@ pub struct LoginParams {
 }
 
 /// GET /auth/login — redirect user to OIDC provider.
-pub async fn login(State(oidc): State<OidcState>, Query(params): Query<LoginParams>) -> Response {
-    let (pkce_challenge, pkce_verifier) = PkceCodeChallenge::new_random_sha256();
-
-    // Resolve the client lazily — this is the point where a provider that was
-    // unreachable at startup gets re-discovered.
-    let client = match oidc.client().await {
-        Ok(c) => c,
+pub async fn login(State(sso): State<Sso>, Query(params): Query<LoginParams>) -> Response {
+    let Some(oidc) = sso.current() else {
+        return Redirect::temporary("/?sso_error=1").into_response();
+    };
+    let offline = params.offline.as_deref() == Some("1");
+    let begun = match oidc.begin(offline).await {
+        Ok(b) => b,
         Err(e) => {
             tracing::error!("OIDC discovery failed on login: {}", e);
             return Redirect::temporary("/?sso_error=1").into_response();
         }
     };
 
-    let mut auth_request = client
-        .authorize_url(
-            AuthenticationFlow::<CoreResponseType>::AuthorizationCode,
-            CsrfToken::new_random,
-            Nonce::new_random,
-        )
-        .add_scope(Scope::new("openid".to_string()))
-        .add_scope(Scope::new("email".to_string()))
-        .add_scope(Scope::new("profile".to_string()))
-        .set_pkce_challenge(pkce_challenge);
-
-    // Request any extra scopes configured (e.g. "groups")
-    for scope in &oidc.config.extra_scopes {
-        auth_request = auth_request.add_scope(Scope::new(scope.clone()));
-    }
-    let offline = params.offline.as_deref() == Some("1");
-    if offline
-        && !oidc
-            .config
-            .extra_scopes
-            .iter()
-            .any(|s| s == "offline_access")
-    {
-        auth_request = auth_request.add_scope(Scope::new("offline_access".to_string()));
-    }
-
-    let (auth_url, csrf_token, nonce) = auth_request.url();
-
-    // Store PKCE verifier + nonce keyed by CSRF state, and evict stale entries
-    let state_key = csrf_token.secret().clone();
-    let mut pending = oidc.pending.lock().await;
-    let cutoff = Instant::now() - std::time::Duration::from_secs(600);
-    pending.retain(|_, (_, _, created)| *created > cutoff);
-    pending.insert(state_key.clone(), (pkce_verifier, nonce, Instant::now()));
-    drop(pending);
-
     // Set state in a cookie so we can verify on callback, then redirect
-    let state_cookie = format!(
-        "mybastion_oidc_state={}; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=600",
-        state_key
-    );
-
-    let mut cookies = vec![(header::SET_COOKIE, state_cookie)];
+    let mut cookies = vec![(header::SET_COOKIE, state_cookie(&begun.state))];
 
     // Store post-login redirect URL in a cookie if provided and safe
     if let Some(next) = params.next.as_deref().and_then(safe_next) {
@@ -403,11 +492,7 @@ pub async fn login(State(oidc): State<OidcState>, Query(params): Query<LoginPara
         ));
     }
 
-    (
-        AppendHeaders(cookies),
-        Redirect::temporary(auth_url.as_str()),
-    )
-        .into_response()
+    (AppendHeaders(cookies), Redirect::temporary(&begun.url)).into_response()
 }
 
 #[derive(Deserialize)]
@@ -418,13 +503,85 @@ pub struct CallbackParams {
     pub error_description: Option<String>,
 }
 
+/// Who the provider says signed in.
+pub struct IdpLogin {
+    pub subject: String,
+    pub email: Option<String>,
+    pub email_verified: Option<bool>,
+    pub name: String,
+    pub groups: Vec<String>,
+    refresh_token: Option<String>,
+}
+
+pub struct ExchangeError {
+    pub message: &'static str,
+    /// Why, for admins and the log.
+    pub detail: String,
+}
+
+/// Exchange a sign-in's code for tokens, and verify them.
+pub async fn exchange(
+    oidc: &OidcState,
+    code: String,
+    pkce_verifier: PkceCodeVerifier,
+    nonce: &Nonce,
+) -> Result<IdpLogin, ExchangeError> {
+    use openidconnect::{OAuth2TokenResponse, RequestTokenError};
+    let failed = |message: &'static str| move |detail: String| ExchangeError { message, detail };
+    let client = oidc
+        .client()
+        .await
+        .map_err(failed("OIDC provider not available"))?;
+    let response = client
+        .exchange_code(AuthorizationCode::new(code))
+        .map_err(|e| failed("OIDC token endpoint not available")(e.to_string()))?
+        .set_pkce_verifier(pkce_verifier)
+        .request_async(&oidc.http_client)
+        .await
+        .map_err(|e| {
+            failed("OIDC token exchange failed")(match &e {
+                // What the provider said, such as invalid_client.
+                RequestTokenError::ServerResponse(r) => r.to_string(),
+                e => error_chain(e),
+            })
+        })?;
+    let id_token = response
+        .id_token()
+        .ok_or_else(|| failed("no ID token in OIDC response")(String::new()))?;
+    let claims = oidc.verify(id_token, Some(nonce)).await.map_err(|e| {
+        failed("ID token verification failed")(match e {
+            IdpError::Revoked(d) | IdpError::Unavailable(d) => d,
+        })
+    })?;
+    Ok(IdpLogin {
+        subject: claims.subject().to_string(),
+        email: claims.email().map(|e| e.to_string()),
+        email_verified: claims.email_verified(),
+        name: claims
+            .name()
+            .and_then(|n| n.get(None).map(|v| v.to_string()))
+            .unwrap_or_default(),
+        // Group memberships are in the ID token's payload
+        groups: extract_groups_from_jwt(&id_token.to_string(), &oidc.config.groups_claim),
+        refresh_token: response.refresh_token().map(|t| t.secret().clone()),
+    })
+}
+
 /// GET /auth/callback — exchange code for tokens, create session.
 pub async fn callback(
-    State(oidc): State<OidcState>,
+    State(sso): State<Sso>,
     Extension(database): Extension<Db>,
     headers: axum::http::HeaderMap,
     Query(params): Query<CallbackParams>,
 ) -> Response {
+    // A test of new settings from the Admin page signs nobody in.
+    if let Some(done) = sso.finish_trial(&headers, &params).await {
+        return done;
+    }
+    let Some(oidc) = sso.current() else {
+        return Redirect::to("/?sso_error=1").into_response();
+    };
+
     // Handle SSO error responses (e.g. user denied consent, timeout)
     if let Some(ref err) = params.error {
         let desc = params
@@ -477,104 +634,21 @@ pub async fn callback(
     }
 
     // Retrieve and remove the pending PKCE verifier
-    let pending_entry = oidc.pending.lock().await.remove(&state);
-    let (pkce_verifier, nonce, _created) = match pending_entry {
-        Some(entry) => entry,
-        None => {
-            return (
-                StatusCode::BAD_REQUEST,
-                axum::Json(json!({"error": "invalid or expired OIDC state"})),
-            )
-                .into_response();
-        }
+    let Some((pkce_verifier, nonce)) = oidc.take_pending(&state).await else {
+        return (
+            StatusCode::BAD_REQUEST,
+            axum::Json(json!({"error": "invalid or expired OIDC state"})),
+        )
+            .into_response();
     };
 
-    // Resolve the client lazily (same retry path as login).
-    let client = match oidc.client().await {
-        Ok(c) => c,
+    let login = match exchange(&oidc, code, pkce_verifier, &nonce).await {
+        Ok(l) => l,
         Err(e) => {
-            tracing::error!("OIDC discovery failed on callback: {}", e);
+            tracing::error!(detail = %e.detail, "OIDC callback: {}", e.message);
             return (
                 StatusCode::BAD_GATEWAY,
-                axum::Json(json!({"error": "OIDC provider not available"})),
-            )
-                .into_response();
-        }
-    };
-
-    // Exchange authorization code for tokens
-    let code_request = match client.exchange_code(AuthorizationCode::new(code)) {
-        Ok(req) => req,
-        Err(e) => {
-            tracing::error!("OIDC token endpoint not configured: {:?}", e);
-            return (
-                StatusCode::BAD_GATEWAY,
-                axum::Json(json!({"error": "OIDC token endpoint not available"})),
-            )
-                .into_response();
-        }
-    };
-
-    let token_response = match code_request
-        .set_pkce_verifier(pkce_verifier)
-        .request_async(&oidc.http_client)
-        .await
-    {
-        Ok(resp) => resp,
-        Err(e) => {
-            tracing::error!("OIDC token exchange failed: {:?}", e);
-            return (
-                StatusCode::BAD_GATEWAY,
-                axum::Json(json!({"error": "OIDC token exchange failed"})),
-            )
-                .into_response();
-        }
-    };
-
-    // Extract and verify ID token
-    use openidconnect::core::{CoreIdToken, CoreIdTokenClaims};
-    let id_token: &CoreIdToken = match token_response.id_token() {
-        Some(t) => t,
-        None => {
-            return (
-                StatusCode::BAD_GATEWAY,
-                axum::Json(json!({"error": "no ID token in OIDC response"})),
-            )
-                .into_response();
-        }
-    };
-
-    let claims: &CoreIdTokenClaims = match id_token.claims(&client.id_token_verifier(), &nonce) {
-        Ok(c) => c,
-        Err(e) => {
-            // The library's message ("Signature verification failed") hides
-            // the cause in its source chain, so log the whole chain plus the
-            // token's key id and algorithm (header fields, not secrets).
-            let (alg, kid) = jwt_header_alg_kid(&id_token.to_string());
-            let provider_key_ids = oidc.provider_key_ids().await;
-            let kid_known = kid
-                .as_deref()
-                .map(|k| provider_key_ids.iter().any(|known| known == k));
-            tracing::error!(
-                error = %error_chain(&e),
-                token_alg = alg.as_deref().unwrap_or("?"),
-                token_kid = kid.as_deref().unwrap_or("?"),
-                kid_in_provider_keys = ?kid_known,
-                provider_keys = ?provider_key_ids,
-                "OIDC ID token verification failed"
-            );
-            if kid_known == Some(false) {
-                tracing::error!(
-                    "The ID token is signed with a key the provider did not publish when mybastion \
-                     started. If the provider has rotated its keys since, restart mybastion. On \
-                     Microsoft Entra ID, an app with claims mapping or a custom signing \
-                     certificate signs with an app-specific key that is only listed under the \
-                     ?appid=<client-id> key set."
-                );
-            }
-            return (
-                StatusCode::BAD_GATEWAY,
-                axum::Json(json!({"error": "ID token verification failed"})),
+                axum::Json(json!({"error": e.message})),
             )
                 .into_response();
         }
@@ -584,8 +658,8 @@ pub async fn callback(
     // not verified is not good enough to log anyone in. Providers that do not
     // send the claim at all are trusted as before.
     if refuse_unverified_email(
-        claims.email().is_some(),
-        claims.email_verified(),
+        login.email.is_some(),
+        login.email_verified,
         oidc.config.allow_unverified_email,
     ) {
         tracing::warn!(
@@ -597,19 +671,14 @@ pub async fn callback(
         return Redirect::to("/?sso_error=email_unverified").into_response();
     }
 
-    // Extract user info from claims
-    let subject = claims.subject().to_string();
-    let email: String = claims
-        .email()
-        .map(|e| e.to_string())
-        .unwrap_or_else(|| subject.clone());
-    let name: String = claims
-        .name()
-        .and_then(|n| n.get(None).map(|v| v.to_string()))
-        .unwrap_or_default();
-
-    // Extract group memberships from ID token JWT payload
-    let groups = extract_groups_from_jwt(&id_token.to_string(), &oidc.config.groups_claim);
+    let IdpLogin {
+        subject,
+        name,
+        groups,
+        refresh_token,
+        ..
+    } = login;
+    let email: String = login.email.unwrap_or_else(|| subject.clone());
     if !groups.is_empty() {
         tracing::info!(email = %email, groups = ?groups, "OIDC groups extracted");
         let db_for_seen = database.clone();
@@ -743,12 +812,10 @@ pub async fn callback(
     // consent step that follows.
     let keep = extract_cookie_from_headers(&headers, "mybastion_idp_keep").as_deref() == Some("1");
     if keep {
-        use openidconnect::OAuth2TokenResponse;
-        let refresh = token_response.refresh_token().map(|t| t.secret().clone());
-        oidc.kept
-            .lock()
-            .await
-            .insert(db::hash_key(&session_token), (refresh, Instant::now()));
+        oidc.kept.lock().await.insert(
+            db::hash_key(&session_token),
+            (refresh_token, Instant::now()),
+        );
     }
 
     // Check for post-login redirect cookie
@@ -838,7 +905,7 @@ fn error_chain(e: &dyn std::error::Error) -> String {
 /// Whether a login is refused because the provider says the email is not
 /// verified. Only an explicit `false` counts, and only when there is an email
 /// to match on; `allow` (`[oidc] allow_unverified_email`) lets it through.
-fn refuse_unverified_email(has_email: bool, verified: Option<bool>, allow: bool) -> bool {
+pub fn refuse_unverified_email(has_email: bool, verified: Option<bool>, allow: bool) -> bool {
     has_email && verified == Some(false) && !allow
 }
 
@@ -994,6 +1061,17 @@ fn extract_cookie_from_headers(headers: &axum::http::HeaderMap, name: &str) -> O
 /// Every other discovery failure (network, TLS, JSON parse, wrong path)
 /// falls through to the raw Debug string so we don't swallow useful
 /// diagnostics.
+/// The provider's own issuer URL, when a discovery error says ours differs
+/// from it only by a slash at the end.
+pub fn issuer_but_for_slash(error: &str) -> Option<String> {
+    let value = |key: &str| {
+        let (_, rest) = error.split_once(key)?;
+        rest.split('"').nth(1)
+    };
+    let (ours, theirs) = (value("config:")?, value("provider:")?);
+    (ours.trim_end_matches('/') == theirs.trim_end_matches('/')).then(|| theirs.to_string())
+}
+
 fn friendly_discovery_error(raw: &str) -> String {
     let (got, expected) = match parse_issuer_mismatch(raw) {
         Some(pair) => pair,
@@ -1277,6 +1355,10 @@ mod tests {
         // Provider advertises with trailing slash, config doesn't have one.
         let raw = "Validation(\"unexpected issuer URI `https://auth.example.com/realms/corp/` (expected `https://auth.example.com/realms/corp`)\")";
         let msg = friendly_discovery_error(raw);
+        assert_eq!(
+            issuer_but_for_slash(&msg).as_deref(),
+            Some("https://auth.example.com/realms/corp/")
+        );
         assert!(msg.contains("issuer_url is missing a trailing slash"));
         assert!(msg.contains("config:   \"https://auth.example.com/realms/corp\""));
         assert!(msg.contains("provider: \"https://auth.example.com/realms/corp/\""));
@@ -1289,6 +1371,7 @@ mod tests {
         // Works for any provider where the operator copy-pasted a wrong URL.
         let raw = "Validation(\"unexpected issuer URI `https://sts.windows.net/tenant-id/` (expected `https://login.microsoftonline.com/tenant-id/v2.0`)\")";
         let msg = friendly_discovery_error(raw);
+        assert_eq!(issuer_but_for_slash(&msg), None);
         assert!(msg.contains("issuer_url does not match the provider's advertised value"));
         assert!(msg.contains("config:   \"https://login.microsoftonline.com/tenant-id/v2.0\""));
         assert!(msg.contains("provider: \"https://sts.windows.net/tenant-id/\""));

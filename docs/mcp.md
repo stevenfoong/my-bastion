@@ -36,7 +36,7 @@ The agent sends it as `Authorization: Bearer <key>` on `/mcp`.
 A person can also connect their own AI client (Claude desktop's custom
 connectors, claude.ai, any MCP client that does OAuth) and let it act as
 them. The bastion is its own OAuth 2.1 authorization server on top of the
-`[oidc]` login:
+single sign-on login (`[oidc]`, or set up on the Admin page):
 
 ```toml
 [mcp.oauth]

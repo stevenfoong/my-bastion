@@ -136,6 +136,9 @@ web_allowed_networks = ["127.0.0.0/8", "::1/128"]
 
 # ─── OIDC (Single Sign-On) ───────────────────────────────────────────────────
 #
+# Can also be set up on the Admin page. With [oidc] here, this file wins and
+# the page is locked.
+#
 # Enables OpenID Connect authentication. Works with any OIDC provider:
 # Authentik, Keycloak, Okta, Azure AD, Google, etc.
 #
@@ -374,7 +377,7 @@ web_allowed_networks = ["127.0.0.0/8", "::1/128"]
 # log_typed_text = false   # true: keep what agents type in the audit log
 #
 # People connecting their own AI client (Claude desktop custom connectors,
-# claude.ai) sign in with OAuth 2.1 through [oidc]; needs [oidc].
+# claude.ai) sign in with OAuth 2.1 through single sign-on; needs it.
 # [mcp.oauth]
 # enabled = true
 # public_url = "https://bastion.example.com"

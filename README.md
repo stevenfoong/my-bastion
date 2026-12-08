@@ -94,7 +94,7 @@ guacd (C, from guacamole-server)
 ### Security & authentication
 
 - **Password accounts**: with two-factor sign-in (any authenticator app); no identity provider needed
-- **OIDC single sign-on**: Authentik, Google, Okta, Keycloak, or any OpenID Connect provider
+- **OIDC single sign-on**, set up on the Admin page: Authentik, Google, Okta, Keycloak, or any OpenID Connect provider
 - **4-tier role system**: admin, poweruser, operator, viewer with OIDC group mapping
 - **API key auth**: SHA-256 hashed keys with IP allowlists and expiry
 - **Server-side credentials**: stored encrypted in the built-in SQLite store, or in HashiCorp Vault/OpenBao KV v2; they never reach the browser
