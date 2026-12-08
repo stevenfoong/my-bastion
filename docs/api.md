@@ -498,6 +498,42 @@ Stop a user signing in with a password, and remove their 2FA. Their sessions end
 
 Turn a user's 2FA off. Their sessions end if it was on.
 
+## Single sign-on (admin only)
+
+Changes need a web sign-in from the last 15 minutes or an admin API key (`403` with `fresh_signin_required` otherwise). They answer `409` when `[oidc]` is in the configuration file, or when no admin could sign in afterwards.
+
+### `GET /api/admin/sso`
+
+`enabled`, `locked` (set in the configuration file), `settings` (never the client secret), `fresh`, and `trial`: the last test and how it went.
+
+### `POST /api/admin/sso/test`
+
+Test new settings. Open the returned `url` in the same browser; the provider sends it back to `/auth/callback`, which signs nobody in. An empty `client_secret` keeps the one in use, if the issuer and client ID are the same.
+
+```json
+{
+  "settings": {
+    "issuer_url": "https://login.example.com/realms/main",
+    "client_id": "mybastion",
+    "redirect_uri": "https://bastion.example.com/auth/callback",
+    "auto_create_users": false,
+    "default_role": "operator",
+    "allow_unverified_email": false,
+    "groups_claim": "groups",
+    "extra_scopes": []
+  },
+  "client_secret": "..."
+}
+```
+
+### `POST /api/admin/sso/activate`
+
+Use the settings the caller has just tested, within 15 minutes of starting the test.
+
+### `DELETE /api/admin/sso`
+
+Turn single sign-on off and forget its settings.
+
 ## Group-to-Role Mappings (admin only)
 
 ### `GET /api/admin/group-mappings`

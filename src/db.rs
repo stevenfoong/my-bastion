@@ -300,6 +300,7 @@ pub fn init_db(path: &Path) -> rusqlite::Result<Db> {
     crate::oauth::store::migrate(&conn)?;
     crate::dbgate::migrate(&conn)?;
     crate::accounts::store::migrate(&conn)?;
+    crate::sso::migrate(&conn)?;
 
     Ok(Arc::new(Mutex::new(conn)))
 }
@@ -677,6 +678,35 @@ pub fn end_other_sessions(
         "DELETE FROM auth_sessions WHERE user_id = ?1 AND token_hash IS NOT ?2",
         params![user_id, keep.map(hash_key)],
     )
+}
+
+/// What `upsert_user` would do with a login, changing nothing.
+pub enum OidcPreview {
+    User { role: String, disabled: bool },
+    New,
+    NoAccount,
+    Mismatch,
+}
+
+pub fn preview_oidc_login(
+    conn: &Connection,
+    email: &str,
+    subject: &str,
+    create_if_missing: bool,
+) -> rusqlite::Result<OidcPreview> {
+    Ok(match find_user_for_email(conn, email)? {
+        EmailMatch::One(_, Some(recorded)) if recorded != subject => OidcPreview::Mismatch,
+        EmailMatch::One(id, _) => {
+            let user = user_by_id(conn, id)?;
+            OidcPreview::User {
+                role: user.role,
+                disabled: user.disabled,
+            }
+        }
+        EmailMatch::Ambiguous => OidcPreview::Mismatch,
+        EmailMatch::None if create_if_missing => OidcPreview::New,
+        EmailMatch::None => OidcPreview::NoAccount,
+    })
 }
 
 /// Record an OIDC login.

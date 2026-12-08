@@ -75,7 +75,7 @@ OIDC users are assigned a role through three mechanisms (in order of precedence)
 
 #### Only users you have added
 
-With `auto_create_users = false` in `[oidc]`, My Bastion does not create accounts on login: a user must be added first with `mybastion add-user --email <email> --role <role>`, `POST /api/users`, or **Add User** on the Admin page. Anyone else who authenticates with the identity provider is sent back to the login page with "You do not have an account here". The role the admin chose is kept; `default_role` is not applied, but group-to-role mappings still are.
+With `auto_create_users = false` in `[oidc]`, or "only people in the Users list" on the Admin page (the default there), My Bastion does not create accounts on login: a user must be added first with `mybastion add-user --email <email> --role <role>`, `POST /api/users`, or **Add User** on the Admin page. Anyone else who authenticates with the identity provider is sent back to the login page with "You do not have an account here". The role the admin chose is kept; `default_role` is not applied, but group-to-role mappings still are.
 
 ```bash
 mybastion add-user --email jsmith@example.com --role operator --name "J Smith"
@@ -149,6 +149,7 @@ Their role, group mappings, tokens and credentials are kept. This is CLI-only on
 | `POST /api/users/:email/enable` | admin |
 | `DELETE /api/users/:email/sessions` | admin |
 | `POST`, `DELETE /api/users/:email/password` | admin |
+| `GET`, `DELETE /api/admin/sso`, `POST /api/admin/sso/test`, `/activate` | admin |
 | `DELETE /api/users/:email/2fa` | admin |
 
 ### Group-to-role mappings

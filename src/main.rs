@@ -21,6 +21,7 @@ mod recording_mp4;
 mod render;
 mod session;
 mod ssh_exec;
+mod sso;
 mod store;
 mod telegram;
 mod tunnel;
@@ -28,8 +29,8 @@ mod vdi;
 mod websocket;
 
 use crate::api::{
-    AppState, Connections, ConnectionsState, DriveConfigured, OidcEnabled, OidcHandle,
-    PasswordLoginEnabled, SiteTitle, StoreCell, StoreConfigured, ThemeData,
+    AppState, Connections, ConnectionsState, DriveConfigured, PasswordLoginEnabled, SiteTitle,
+    StoreCell, StoreConfigured, ThemeData,
 };
 use crate::config::Config;
 use crate::db::Db;
@@ -1127,8 +1128,14 @@ async fn run_server(config: Config, database: Db) {
 
     let vault_client: ConnectionsState = Arc::new(Connections { cell: default_cell });
 
-    let oidc_enabled = OidcEnabled(oidc_state.is_some());
     let password_login = PasswordLoginEnabled(config.password_login.enabled);
+    let sso = sso::Sso::new(
+        config.oidc.as_ref().map(|_| oidc_state),
+        database.clone(),
+        vault_client.clone(),
+        config.auth_session_ttl_secs,
+        password_login.0,
+    );
     let accounts_state = accounts::routes::Accounts::new(
         config.password_login.clone(),
         database.clone(),
@@ -1573,6 +1580,10 @@ async fn run_server(config: Config, database: Db) {
         )
         .route("/api/me", get(api::me))
         .merge(account_routes)
+        .route("/api/admin/sso", get(sso::get_settings))
+        .route("/api/admin/sso", delete(sso::turn_off))
+        .route("/api/admin/sso/test", post(sso::test_settings))
+        .route("/api/admin/sso/activate", post(sso::activate))
         // User API token self-service
         .route("/api/me/tokens", get(api::list_my_tokens))
         .route("/api/me/tokens", post(api::create_my_token))
@@ -1785,7 +1796,6 @@ async fn run_server(config: Config, database: Db) {
         .with_state(manager.clone())
         .layer(middleware::from_fn(auth::optional_auth))
         .layer(Extension(vault_client.clone()))
-        .layer(Extension(oidc_enabled.clone()))
         .layer(Extension(password_login.clone()))
         .layer(Extension(database.clone()));
 
@@ -1800,23 +1810,18 @@ async fn run_server(config: Config, database: Db) {
             manager.clone(),
             mcp_cfg.log_typed_text,
         ));
-        // OAuth needs the OIDC login to sign people in.
+        // OAuth needs single sign-on to sign people in; it may be set up
+        // later, on the Admin page.
         let oauth_cfg = mcp_cfg.oauth.clone().filter(|o| o.enabled);
-        let oauth = match (&oauth_cfg, &oidc_state) {
-            (Some(o), Some(oidc)) => Some(oauth::routes::OAuthState::new(
-                o.clone(),
-                database.clone(),
-                vault_client.clone(),
-                oidc.clone(),
-            )),
-            (Some(_), None) => {
-                tracing::error!(
-                    "[mcp.oauth] is enabled but [oidc] is not configured: OAuth is off"
+        let oauth = oauth_cfg.map(|o| {
+            if !sso.enabled() {
+                tracing::warn!(
+                    "[mcp.oauth] is enabled but single sign-on is not set up: AI clients \
+                     cannot sign people in until it is"
                 );
-                None
             }
-            _ => None,
-        };
+            oauth::routes::OAuthState::new(o, database.clone(), vault_client.clone(), sso.clone())
+        });
         mcp_route = Router::new()
             .route_service("/mcp", service)
             .layer(middleware::from_fn(mcp::auth::require_mcp_caller))
@@ -1946,8 +1951,9 @@ async fn run_server(config: Config, database: Db) {
         );
     }
 
-    // Add OIDC routes if configured (always rate-limited to prevent brute-force)
-    if let Some(ref oidc_st) = oidc_state {
+    // Single sign-on, which may be set up while the server runs (always
+    // rate-limited to prevent brute-force)
+    {
         // Burst sized for an office of users behind one NAT address
         // logging in at once (each login is two requests).
         let auth_rate_conf = GovernorConfigBuilder::default()
@@ -1959,7 +1965,7 @@ async fn run_server(config: Config, database: Db) {
         let oidc_routes = Router::new()
             .route("/auth/login", get(oidc::login))
             .route("/auth/callback", get(oidc::callback))
-            .with_state(oidc_st.clone())
+            .with_state(sso.clone())
             .layer(Extension(database.clone()))
             .layer(GovernorLayer::new(auth_rate_conf));
 
@@ -1983,8 +1989,7 @@ async fn run_server(config: Config, database: Db) {
         .layer(DefaultBodyLimit::max(64 * 1024)) // 64 KB max request body
         .layer(middleware::from_fn(security_headers))
         .layer(Extension(tls_enabled))
-        .layer(Extension(oidc_enabled))
-        .layer(Extension(OidcHandle(oidc_state.clone())))
+        .layer(Extension(sso))
         .layer(Extension(drive_configured))
         .layer(Extension(site_title))
         .layer(Extension(theme_data))

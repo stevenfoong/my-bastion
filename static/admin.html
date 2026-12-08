@@ -66,6 +66,51 @@
         <div class="warning">It will not be shown again. Give it to them safely: it works for 7 days, and they choose their own at the first sign-in.</div>
     </div>
 
+    <h2 id="sso">Single sign-on</h2>
+    <p style="color:#888;font-size:0.85em;margin:0.3em 0;">People sign in with your identity provider (Google, Microsoft Entra ID, Authentik, Keycloak, Okta or any other OpenID Connect provider).</p>
+    <p id="sso-state" style="margin:0.5em 0;"></p>
+    <div id="sso-trial" class="token-reveal" style="display:none">
+        <div id="sso-trial-text" style="white-space:pre-wrap"></div>
+        <button class="btn-primary" id="sso-activate-btn" style="display:none;margin-top:0.8em;">Use these settings</button>
+    </div>
+    <div id="sso-confirm" class="add-form" style="display:none">
+        To change this, confirm it is you by signing in again.
+        <button class="btn-primary" id="sso-again-btn">Sign in again</button>
+    </div>
+    <form id="sso-form" class="add-form" style="display:none;max-width:720px;" autocomplete="off">
+        <label>1. Create an application (a "client") at your provider, with this redirect URI
+            <input type="text" id="sso-redirect" style="width:100%;box-sizing:border-box;" required></label>
+        <label style="margin-top:1em;">2. Issuer URL, from your provider
+            <input type="text" id="sso-issuer" placeholder="https://login.example.com/realms/main" style="width:100%;box-sizing:border-box;" required></label>
+        <div style="color:var(--text-muted);font-size:0.85em;">Google: https://accounts.google.com &middot; Microsoft: https://login.microsoftonline.com/&lt;tenant ID&gt;/v2.0</div>
+        <label style="margin-top:1em;">3. Client ID
+            <input type="text" id="sso-client-id" style="width:100%;box-sizing:border-box;" required></label>
+        <label style="margin-top:1em;">4. Client secret
+            <input type="password" id="sso-secret" autocomplete="new-password" style="width:100%;box-sizing:border-box;"></label>
+        <label style="margin-top:1em;">5. Who may sign in
+            <select id="sso-create">
+                <option value="">only people in the Users list above</option>
+                <option value="viewer">everyone the provider lets in, new people as viewer</option>
+                <option value="operator">everyone the provider lets in, new people as operator</option>
+                <option value="poweruser">everyone the provider lets in, new people as poweruser</option>
+            </select></label>
+        <div id="sso-create-warning" style="display:none;color:var(--primary);font-size:0.85em;">With a public provider such as Google, that can be anyone in the world. Only choose this if the provider itself limits who can sign in.</div>
+        <details style="margin-top:1em;">
+            <summary>More</summary>
+            <label style="margin-top:0.5em;">Claim that holds people's groups
+                <input type="text" id="sso-groups-claim" placeholder="groups"></label>
+            <label style="margin-top:0.5em;">Extra scopes, separated by spaces
+                <input type="text" id="sso-scopes" placeholder="groups"></label>
+            <label style="margin-top:0.5em;"><input type="checkbox" id="sso-unverified"> accept unverified email addresses (only if people cannot choose their own address at the provider)</label>
+        </details>
+        <div style="margin-top:1em;display:flex;gap:0.8em;align-items:center;">
+            <button type="submit" class="btn-primary" id="sso-test-btn">Test sign-in</button>
+            <button type="button" class="btn-small" id="sso-off-btn" style="display:none">Turn off single sign-on</button>
+        </div>
+        <div style="color:var(--text-muted);font-size:0.85em;margin-top:0.5em;">The test opens your provider's sign-in page and comes back here. Nothing changes until you have seen it work.</div>
+        <div id="sso-error" role="alert" style="color:var(--primary);margin-top:0.5em;white-space:pre-wrap;"></div>
+    </form>
+
     <h2>Group-to-Role Mappings</h2>
     <p style="color:#888;font-size:0.85em;margin:0.3em 0;">Single sign-on (OIDC) groups are matched to roles on every login with it. The highest matching role wins.</p>
     <table id="mappings-table">
@@ -707,6 +752,9 @@
                 }
                 document.getElementById('reports-link').style.display = '';
                 authStatus.finally(loadUsers);
+                loadSso().then(function() {
+                    if (location.hash === '#sso') el('sso').scrollIntoView();
+                });
                 loadMappings();
                 loadAllTokens();
                 loadAuditLog();
@@ -723,6 +771,121 @@
             .catch(function() {});
         }
         checkAdmin();
+
+        // ── Single sign-on ──
+
+        function el(id) { return document.getElementById(id); }
+
+        function ssoCall(method, path, body) {
+            return fetch('/api/admin/sso' + path, {
+                method: method,
+                headers: apiHeaders({'Content-Type': 'application/json'}),
+                credentials: 'same-origin',
+                body: body ? JSON.stringify(body) : undefined
+            }).then(function(res) {
+                return res.json().catch(function() { return {}; }).then(function(d) {
+                    if (!res.ok) throw new Error(d.error || 'Failed (' + res.status + ')');
+                    return d;
+                });
+            });
+        }
+
+        function ssoError(e) { el('sso-error').textContent = e ? e.message : ''; }
+
+        function loadSso() {
+            return ssoCall('GET', '').then(showSso).catch(function(e) { el('sso-state').textContent = e.message; });
+        }
+
+        function showSso(d) {
+            var s = d.settings;
+            el('sso-state').textContent = (d.enabled ? 'On: ' + s.issuer_url : 'Off.')
+                + (d.locked ? ' Set in the configuration file ([oidc] in mybastion.toml), so it can only be changed there.' : '');
+            el('sso-form').style.display = !d.locked && d.fresh ? '' : 'none';
+            el('sso-confirm').style.display = !d.locked && !d.fresh ? '' : 'none';
+            el('sso-off-btn').style.display = d.enabled ? '' : 'none';
+            showTrial(d.trial);
+            // After a failed test, go on from what was typed.
+            var f = (d.trial && d.trial.mine && d.trial.settings) || s || {};
+            el('sso-redirect').value = f.redirect_uri || location.origin + '/auth/callback';
+            el('sso-issuer').value = f.issuer_url || '';
+            el('sso-client-id').value = f.client_id || '';
+            el('sso-secret').value = '';
+            el('sso-secret').placeholder = d.enabled ? 'leave empty to keep the one in use' : '';
+            el('sso-create').value = f.auto_create_users ? f.default_role : '';
+            el('sso-groups-claim').value = f.groups_claim || '';
+            el('sso-scopes').value = (f.extra_scopes || []).join(' ');
+            el('sso-unverified').checked = !!f.allow_unverified_email;
+            ssoCreateWarning();
+        }
+
+        function showTrial(t) {
+            var show = t && t.mine && !t.waiting;
+            el('sso-trial').style.display = show ? '' : 'none';
+            el('sso-activate-btn').style.display = 'none';
+            if (!show) return;
+            if (t.error) {
+                el('sso-trial-text').textContent = 'The test sign-in did not work: ' + t.error;
+                return;
+            }
+            var then = {
+                ok: 'They have an account here, as ' + t.role + '.',
+                'new': 'They get a new account here, as ' + t.role + '.',
+                none: 'They are not in the Users list, so they could not sign in.',
+                mismatch: 'They could not sign in: their account here belongs to a different sign-in, probably from another provider. '
+                    + 'To move it over, run on the server: mybastion reset-oidc-subject --email ' + t.email,
+                disabled: 'Their account here is disabled, so they could not sign in.'
+            }[t.account];
+            var lines = ['The test sign-in worked: ' + (t.name ? t.name + ', ' : '') + t.email + '.',
+                'Groups: ' + (t.groups.length ? t.groups.join(', ') : 'none sent'), then];
+            if (t.safe) lines.push('These settings are not in use yet.');
+            else lines.push('These settings cannot be used: no admin could sign in afterwards. Give an admin a password first (Users, above), then test again.');
+            el('sso-trial-text').textContent = lines.join('\n');
+            el('sso-activate-btn').style.display = t.safe ? '' : 'none';
+        }
+
+        function ssoCreateWarning() {
+            el('sso-create-warning').style.display = el('sso-create').value ? '' : 'none';
+        }
+        el('sso-create').addEventListener('change', ssoCreateWarning);
+
+        el('sso-form').addEventListener('submit', function(e) {
+            e.preventDefault();
+            ssoError();
+            el('sso-test-btn').disabled = true;
+            ssoCall('POST', '/test', {
+                settings: {
+                    issuer_url: el('sso-issuer').value,
+                    client_id: el('sso-client-id').value,
+                    redirect_uri: el('sso-redirect').value,
+                    auto_create_users: !!el('sso-create').value,
+                    default_role: el('sso-create').value || 'operator',
+                    allow_unverified_email: el('sso-unverified').checked,
+                    groups_claim: el('sso-groups-claim').value,
+                    extra_scopes: el('sso-scopes').value.split(/[\s,]+/).filter(Boolean)
+                },
+                client_secret: el('sso-secret').value
+            }).then(function(d) { window.location.href = d.url; })
+            .catch(ssoError)
+            .finally(function() { el('sso-test-btn').disabled = false; });
+        });
+
+        el('sso-activate-btn').addEventListener('click', function() {
+            ssoError();
+            ssoCall('POST', '/activate').then(loadSso).catch(function(e) { el('sso-trial-text').textContent = e.message; });
+        });
+
+        el('sso-off-btn').addEventListener('click', function() {
+            rgConfirm('Turn off single sign-on? People who use it can no longer sign in, and its settings are forgotten.',
+                { danger: true, confirmText: 'Turn off' }).then(function(ok) {
+                if (ok) ssoCall('DELETE', '').then(loadSso).catch(ssoError);
+            });
+        });
+
+        el('sso-again-btn').addEventListener('click', function() {
+            fetch('/auth/logout', { credentials: 'same-origin' }).finally(function() {
+                window.location.href = '/?next=' + encodeURIComponent('/admin.html#sso');
+            });
+        });
 
         function loadSystemStatus() {
             fetch('/api/system/status', { headers: apiHeaders(), credentials: 'same-origin' })

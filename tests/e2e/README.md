@@ -38,6 +38,7 @@ One spec per change, named after the branch that introduced it:
 | `zero-click-fullscreen` | #257: same-tab iframe sized from the measured viewport |
 | `connections-adhoc` | #295: Connect to a host opens the entry editor in ad-hoc mode (no name, Connect for Save, entry-only options hidden for non-admins), offers the caller's credential variable names, posts to `/api/addressbook/adhoc/connect` and never `/api/sessions`; ephemeral keypair; missing variable named; admin Save as entry keeps `$var` references; works without Vault and from `#adhoc`; no button for operators |
 | `password-login` | first admin account, every step of a password sign-in, `?next=` stays on this server, My account (2FA, password), passwords on the Admin page |
+| `sso-settings` | single sign-on on the Admin page: tested before used, errors, lock-out, old sign-in, locked by the config file |
 | `recordings-mp4` | #241: the mp4 button converts, shows progress and downloads; refused while live; hidden without server support |
 
 The fixture suppresses the first-visit onboarding tour (`options.onboarding`

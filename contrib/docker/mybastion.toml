@@ -46,7 +46,8 @@ guacd_cert_path = "/etc/mybastion/tls/cert.pem"
 # [password_login]
 # require_2fa = true    # everyone with a password must use an authenticator app
 
-# Single sign-on. Put the secret in .env as OIDC_CLIENT_SECRET=..., not here.
+# Single sign-on can be set up on the Admin page. Set it here instead to lock
+# it: this file wins. Put the secret in .env as OIDC_CLIENT_SECRET=..., not here.
 # [oidc]
 # issuer_url = "https://login.example.com/realms/main"
 # client_id = "mybastion"

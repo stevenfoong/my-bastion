@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
-"""A stand-in OpenID Connect provider for tests/test_mcp_oauth.sh.
+"""A stand-in OpenID Connect provider for tests/test_mcp_oauth.sh and
+tests/test_sso_settings.sh.
 
 Discovery, JWKS, /authorize (signs the configured user straight in), /token
 (authorization_code and refresh_token, ID tokens signed RS256 with a key
@@ -7,6 +8,8 @@ made by openssl at start-up), and test hooks:
 
   POST /test/user    {"email", "groups", "sub"}: who signs in, and the groups
                      the next tokens carry
+  POST /test/secret  {"secret"}: the only client secret /token then takes
+  POST /test/rotate  sign with a new key from now on
   POST /test/revoke  revoke every refresh token (the user left the company)
   GET  /test/calls   the grant types /token was called with
 
@@ -27,17 +30,22 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 PORT, CLIENT_ID, WORK = int(sys.argv[1]), sys.argv[2], sys.argv[3]
 ISSUER = f"http://127.0.0.1:{PORT}"
 KEY = os.path.join(WORK, "idp-key.pem")
-subprocess.run(["openssl", "genrsa", "-out", KEY, "2048"], check=True, capture_output=True)
-mod_hex = subprocess.run(["openssl", "rsa", "-in", KEY, "-noout", "-modulus"],
-                         check=True, capture_output=True, text=True).stdout.strip().split("=", 1)[1]
 
 
 def b64u(b):
     return base64.urlsafe_b64encode(b).rstrip(b"=").decode()
 
 
-JWK = {"kty": "RSA", "alg": "RS256", "use": "sig", "kid": "k1",
-       "n": b64u(bytes.fromhex(mod_hex)), "e": "AQAB"}
+def new_key(kid):
+    subprocess.run(["openssl", "genrsa", "-out", KEY, "2048"], check=True, capture_output=True)
+    mod_hex = subprocess.run(["openssl", "rsa", "-in", KEY, "-noout", "-modulus"],
+                             check=True, capture_output=True, text=True).stdout.strip().split("=", 1)[1]
+    return {"kty": "RSA", "alg": "RS256", "use": "sig", "kid": kid,
+            "n": b64u(bytes.fromhex(mod_hex)), "e": "AQAB"}
+
+
+JWK = new_key("k1")
+secret = {"secret": None}
 
 lock = threading.Lock()
 user = {"email": "alice@example.com", "sub": "alice", "groups": ["ops"]}
@@ -45,7 +53,7 @@ codes, refresh_tokens, calls = {}, {}, []
 
 
 def sign(claims):
-    header = b64u(json.dumps({"alg": "RS256", "typ": "JWT", "kid": "k1"}).encode())
+    header = b64u(json.dumps({"alg": "RS256", "typ": "JWT", "kid": JWK["kid"]}).encode())
     payload = b64u(json.dumps(claims).encode())
     msg = f"{header}.{payload}".encode()
     sig = subprocess.run(["openssl", "dgst", "-sha256", "-sign", KEY, "-binary"],
@@ -128,6 +136,8 @@ class Handler(BaseHTTPRequestHandler):
             f = dict(urllib.parse.parse_qsl(raw))
             with lock:
                 calls.append(f.get("grant_type"))
+                if secret["secret"] not in (None, f.get("client_secret")):
+                    return self.reply({"error": "invalid_client"}, 401)
                 if f.get("grant_type") == "authorization_code":
                     c = codes.pop(f.get("code"), None)
                     if not c:
@@ -142,6 +152,14 @@ class Handler(BaseHTTPRequestHandler):
             with lock:
                 user.update(json.loads(raw or "{}"))
             return self.reply(user)
+        if u.path == "/test/secret":
+            with lock:
+                secret.update(json.loads(raw))
+            return self.reply({"ok": True})
+        if u.path == "/test/rotate":
+            with lock:
+                JWK.update(new_key("k2"))
+            return self.reply({"ok": True})
         if u.path == "/test/revoke":
             with lock:
                 refresh_tokens.clear()

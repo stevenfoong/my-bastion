@@ -60,6 +60,10 @@ a phase. Status:
   (`/api/auth/password` in steps, `/api/auth/setup` for the first admin
   account with an API key, `/api/me/*`, admin resets). TOTP secrets live in
   the secret store (`<base>/totp/<random id>`, `put_server_secret`)
+- `src/sso.rs` — `Sso`, single sign-on as it is now (changeable at runtime;
+  `sso.current()` is the `OidcState`): `[oidc]` in the file wins and locks
+  it, else the Admin page's settings (`sso_settings` table, client secret
+  at `<base>/sso/<random id>`), used only after a test sign-in worked
 - `src/connections/` — `ConnectionStore` over a `SecretStore`: `model.rs`
   (entries, folder config), `folders.rs` (listing, ACL walk, folder delete),
   `entries.rs`, `defaults.rs` (folder default credentials), `credentials.rs`
@@ -213,6 +217,9 @@ image in `contrib/vdi-test-image/`).
 - `tests/test_password_login.sh` — live: first admin account, password
   changes, 2FA and recovery codes, temporary passwords, the pause,
   `require_2fa`, the CLI, audit without secrets
+- `tests/test_sso_settings.sh` — live: single sign-on set up on the Admin
+  page against `tests/fake_oidc.py`: test first, no restart, no lock-out,
+  fresh sign-in, the provider's key change, the config file wins
 - `tests/test_telegram_approval.sh` — live: Telegram linking and decisions
   against a fake Bot API (`tests/fake_telegram.py`), web-only + fresh sign-in
 - `tests/test_policy_transfer.sh` — live: clipboard/upload filtering on a
