@@ -38,6 +38,7 @@ One spec per change, named after the branch that introduced it:
 | `connections-home` | Recent (four names, back to an open window, end a session), folders open in place one at a time |
 | `password-login` | first admin account, every step of a password sign-in, `?next=` stays on this server, My account (2FA, password), passwords on the Admin page |
 | `sso-settings` | single sign-on on the Admin page: tested before used, errors, lock-out, old sign-in, locked by the config file |
+| `file-download` | the file panel downloads whole files, piece by piece as guacd sends them; a refused download says so; files the session sends are saved |
 | `session-paste` | pasting into a session: SSH shortcuts and panel button, no line break at the end, pasting off, RDP unchanged |
 | `recordings-mp4` | #241: the mp4 button converts, shows progress and downloads; refused while live; hidden without server support |
 
