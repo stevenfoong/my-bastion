@@ -1346,12 +1346,12 @@
                 scaleDisplay();
             }
 
-            function setFileStatus(msg) {
+            function setFileStatus(msg, showFor) {
                 if (!fileStatusEl) return;
                 fileStatusEl.textContent = msg;
                 setTimeout(function() {
                     if (fileStatusEl && fileStatusEl.textContent === msg) fileStatusEl.textContent = '';
-                }, 4000);
+                }, showFor || 4000);
             }
 
             function escapeHtml(s) {
@@ -1524,13 +1524,42 @@
                 }
             }
 
+            function formatSize(bytes) {
+                if (bytes < 1024) return bytes + ' B';
+                if (bytes < 1024 * 1024) return Math.round(bytes / 1024) + ' KB';
+                return (bytes / 1024 / 1024).toFixed(1) + ' MB';
+            }
+
+            // guacd answers a file it will not send (one the login user may
+            // not read, downloads turned off) with nothing at all, and only
+            // logs why; a policy that blocks downloads drops the answer too.
+            // A file normally starts within a fraction of a second, so give
+            // up after a while instead of showing "Downloading..." for ever.
+            var DOWNLOAD_START_TIMEOUT = 10000;
+            var downloadTimers = {};
             function downloadFile(path, filename) {
                 if (!filesystem) return;
                 setFileStatus('Downloading ' + filename + '...');
+                clearTimeout(downloadTimers[path]);
+                downloadTimers[path] = setTimeout(function() {
+                    delete downloadTimers[path];
+                    setFileStatus('Could not download ' + filename + '. '
+                        + (terminalSession ? 'The SSH user may not be allowed to read it'
+                                           : 'It may not be readable')
+                        + ', or downloads are turned off for this connection.', 15000);
+                }, DOWNLOAD_START_TIMEOUT);
                 filesystem.requestInputStream(path, function(stream, mimetype) {
-                    // Signal guacd we are ready (required before first blob)
+                    clearTimeout(downloadTimers[path]);
+                    delete downloadTimers[path];
+                    // Signal guacd we are ready (required before first blob);
+                    // BlobReader acknowledges each blob after that.
                     stream.sendAck('Ready', 0x0000);
+                    var received = 0;
                     var reader = new Guacamole.BlobReader(stream, mimetype || 'application/octet-stream');
+                    reader.onprogress = function(length) {
+                        received += length;
+                        setFileStatus('Downloading ' + filename + '... ' + formatSize(received));
+                    };
                     reader.onend = function() {
                         var blob = reader.getBlob();
                         var a = document.createElement('a');
@@ -1540,7 +1569,7 @@
                         a.click();
                         document.body.removeChild(a);
                         setTimeout(function() { URL.revokeObjectURL(a.href); }, 1000);
-                        setFileStatus('Downloaded ' + filename);
+                        setFileStatus('Downloaded ' + filename + ' (' + formatSize(received) + ')');
                     };
                     reader.onerror = function() {
                         setFileStatus('Download failed: ' + filename);
