@@ -192,7 +192,8 @@ Config is found via `--config`, else `/etc/mybastion/mybastion.toml`;
 - CI (`.github/workflows/ci.yml`) runs `cargo fmt --check`,
   `cargo clippy -- -D warnings`, `cargo test` on Debian trixie; it is skipped
   when only documentation changed (`*.md`, `.env.example`). `audit.yml` runs
-  `cargo audit` every Monday. Releases
+  `cargo audit` every Monday. `cleanup-artifacts.yml`, after every Release
+  and CI run, deletes the artifacts of all but the newest 3 runs. Releases
   (`release.yml`, on `v*` tags) build .deb/tarballs and push
   `ghcr.io/stevenfoong/mybastion`.
 
