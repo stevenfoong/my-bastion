@@ -7,7 +7,9 @@
 #     reaches the target: a marker file it would create never appears;
 #   - a command that needs approval waits; the approval covers that exact
 #     command and no other;
-#   - timeouts, jump hosts, role and entry-type checks, and the audit log.
+#   - timeouts, jump hosts, role and entry-type checks, and the audit log;
+#   - RSA keys, as the target's and as a jump host's: OpenSSH 8.8 and later
+#     refuse their SHA-1 signatures, so the bastion must sign with SHA-2.
 #
 # The target is this machine's own sshd (127.0.0.1:22) as the current user,
 # with a throwaway key added to ~/.ssh/authorized_keys and removed on exit.
@@ -40,8 +42,11 @@ check() {
 json() { python3 -c "import json,sys; d=json.load(sys.stdin); print(eval(sys.argv[1], {}, {'d': d}))" "$1"; }
 
 ssh-keygen -q -t ed25519 -N '' -C "$MARK" -f "$W/key"
+# RSA, in both formats people paste: OpenSSH and the older PEM.
+ssh-keygen -q -t rsa -b 3072 -N '' -C "$MARK" -f "$W/rsa"
+ssh-keygen -q -t rsa -b 3072 -N '' -C "$MARK" -m PEM -f "$W/rsapem"
 mkdir -p ~/.ssh && chmod 700 ~/.ssh
-cat "$W/key.pub" >> ~/.ssh/authorized_keys && chmod 600 ~/.ssh/authorized_keys
+cat "$W/key.pub" "$W/rsa.pub" "$W/rsapem.pub" >> ~/.ssh/authorized_keys && chmod 600 ~/.ssh/authorized_keys
 
 mkdir -p "$W/rec"
 head -c 32 /dev/urandom | od -An -tx1 | tr -d ' \n' > "$W/kek"
@@ -85,6 +90,11 @@ KEYJSON=$(python3 -c "import json,sys; print(json.dumps(open(sys.argv[1]).read()
 post "$A" /api/addressbook/folders '{"name":"prod","allowed_groups":[],"allowed_users":["op@example.com","viewer@example.com"]}' >/dev/null
 post "$A" /api/addressbook/folders/shared/prod/entries "{\"name\":\"web01\",\"type\":\"ssh\",\"hostname\":\"127.0.0.1\",\"port\":22,\"username\":\"$USER\",\"private_key\":$KEYJSON}" >/dev/null
 post "$A" /api/addressbook/folders/shared/prod/entries "{\"name\":\"viajump\",\"type\":\"ssh\",\"hostname\":\"127.0.0.1\",\"port\":22,\"username\":\"$USER\",\"private_key\":$KEYJSON,\"jump_hosts\":[{\"hostname\":\"127.0.0.1\",\"port\":22,\"username\":\"$USER\",\"private_key\":$KEYJSON}]}" >/dev/null
+RSAJSON=$(python3 -c "import json,sys; print(json.dumps(open(sys.argv[1]).read()))" "$W/rsa")
+RSAPEMJSON=$(python3 -c "import json,sys; print(json.dumps(open(sys.argv[1]).read()))" "$W/rsapem")
+post "$A" /api/addressbook/folders/shared/prod/entries "{\"name\":\"rsa01\",\"type\":\"ssh\",\"hostname\":\"127.0.0.1\",\"port\":22,\"username\":\"$USER\",\"private_key\":$RSAJSON}" >/dev/null
+post "$A" /api/addressbook/folders/shared/prod/entries "{\"name\":\"rsapem\",\"type\":\"ssh\",\"hostname\":\"127.0.0.1\",\"port\":22,\"username\":\"$USER\",\"private_key\":$RSAPEMJSON}" >/dev/null
+post "$A" /api/addressbook/folders/shared/prod/entries "{\"name\":\"rsajump\",\"type\":\"ssh\",\"hostname\":\"127.0.0.1\",\"port\":22,\"username\":\"$USER\",\"private_key\":$KEYJSON,\"jump_hosts\":[{\"hostname\":\"127.0.0.1\",\"port\":22,\"username\":\"$USER\",\"private_key\":$RSAJSON}]}" >/dev/null
 post "$A" /api/addressbook/folders/shared/prod/entries '{"name":"desk","type":"rdp","hostname":"127.0.0.1","port":3389}' >/dev/null
 
 echo "== policies"
@@ -104,6 +114,13 @@ run "$OP" web01 'sleep 5' 1 >/dev/null
 check "$(out '(d["timed_out"], d["exit_status"])')" "(True, None)" "timeout stops waiting"
 check "$(run "$OP" viajump 'echo via-jump')" 200 "through a jump host"
 check "$(out 'd["stdout"].strip()')" via-jump "jump-host output"
+
+echo "== RSA keys"
+ALGS=$( { sshd -T 2>/dev/null || sudo -n sshd -T 2>/dev/null; } | sed -n 's/^pubkeyacceptedalgorithms //p')
+check "$([ -n "$ALGS" ] && echo "$ALGS" | tr , '\n' | grep -cx ssh-rsa)" 0 "this sshd refuses SHA-1 RSA signatures"
+check "$(run "$OP" rsa01 'echo rsa-ok')$(out 'd.get("stdout", d.get("error", "")).strip()')" 200rsa-ok "an RSA key (OpenSSH format)"
+check "$(run "$OP" rsapem 'echo rsa-pem-ok')$(out 'd.get("stdout", d.get("error", "")).strip()')" 200rsa-pem-ok "an RSA key (PEM format)"
+check "$(run "$OP" rsajump 'echo rsa-jump-ok')$(out 'd.get("stdout", d.get("error", "")).strip()')" 200rsa-jump-ok "an RSA key on the jump host"
 
 echo "== denied commands never reach the target"
 check "$(run "$OP" web01 "rm -rf /; touch $MARKER")" 403 "rm -rf / refused"
