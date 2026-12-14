@@ -30,7 +30,7 @@ One spec per change, named after the branch that introduced it:
 | `adhoc-button` | #295: search.js's Connect to a host beside the box on every search page, for poweruser and admin, in place on Connections and via `#adhoc` elsewhere; never for operator, viewer, signed out or on the login page; gone on expiry and logout; shown without Vault; API key confirmed first |
 | `facet-filters` | shared facets narrow lists, persist, combine with search |
 | `folder-display-name` | display name over the key, modal field round-trips |
-| `themed-dialogs` | `rgConfirm`/`rgAlert` replace native dialogs |
+| `themed-dialogs` | `rgConfirm`/`rgAlert` replace native dialogs; `rgSecret` shows a key shown once until Done |
 | `global-search` | `/` opens the overlay on every signed-in page, folder view untouched; nothing on the login page, for anonymous or viewer callers, or from a previous login's cache |
 | `search-under-modals` | a page modal (the ad-hoc editor included) covers the search box |
 | `zero-click-fullscreen` | #257: same-tab iframe sized from the measured viewport |

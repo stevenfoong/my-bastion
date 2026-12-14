@@ -54,12 +54,6 @@
         <label id="new-user-password-label" style="display:none"><input type="checkbox" id="new-user-password" checked> give a temporary password</label>
         <button class="btn-primary" id="add-user-btn">Add User</button>
     </div>
-    <div id="password-reveal" class="token-reveal" style="display:none">
-        <strong>Temporary password for <span id="password-for"></span>:</strong>
-        <code id="password-plaintext" style="user-select:all"></code>
-        <button class="btn-small" id="password-dismiss-btn">dismiss</button>
-        <div class="warning">It will not be shown again. Give it to them safely: it works for 7 days, and they choose their own at the first sign-in.</div>
-    </div>
 
     </section>
 
@@ -155,15 +149,6 @@
         </select>
         <input type="date" id="token-expires" title="Expiry date (optional)">
         <button class="btn-primary" id="admin-create-token-btn">Create</button>
-    </div>
-    <div id="admin-token-reveal" class="token-reveal" style="display:none">
-        <strong>Token created:</strong>
-        <code id="admin-token-plaintext"></code>
-        <div style="display:inline-flex;gap:0.8em;align-items:center;">
-            <button class="btn-small btn-action" id="admin-copy-token-btn">copy to clipboard</button>
-            <button class="btn-small" id="admin-dismiss-token-btn">dismiss</button>
-        </div>
-        <div class="warning">This token will not be shown again. Copy it now and give it to the user securely.</div>
     </div>
 
     </section>
@@ -326,9 +311,6 @@
         <input type="text" id="agent-ips" placeholder="Allowed IPs (CIDRs)" style="width:11em">
         <input type="date" id="agent-expires" title="Expires (optional)">
         <button class="btn-primary" id="agent-add-btn">Add agent</button>
-    </div>
-    <div id="agent-key" style="display:none;margin-top:0.5em;padding:0.6em;border:1px solid var(--border);border-radius:4px;font-size:0.9em;">
-        Key for <strong id="agent-key-name"></strong>, shown once: <code id="agent-key-value" style="user-select:all"></code>
     </div>
     <h3 style="margin-top:1.2em">AI clients (OAuth)</h3>
     <div style="margin-bottom:0.5em;color:var(--text-muted);font-size:0.9em;">
@@ -749,9 +731,10 @@
             })
             .then(function(r) { return r.json().then(function(j) { if (!r.ok) throw new Error(j.error || 'failed'); return j; }); })
             .then(function(j) {
-                document.getElementById('agent-key-name').textContent = 'ai:' + name;
-                document.getElementById('agent-key-value').textContent = j.key;
-                document.getElementById('agent-key').style.display = '';
+                rgSecret(j.key, {
+                    title: 'Key for ai:' + name,
+                    message: 'It will not be shown again. Copy it now. The agent sends it as "Authorization: Bearer <key>" to /mcp.'
+                });
                 ['agent-name', 'agent-folders', 'agent-ips', 'agent-expires'].forEach(function(id) { document.getElementById(id).value = ''; });
                 loadAgents();
                 loadPolicyAudit();
@@ -957,17 +940,13 @@
 
         function givePassword(email) {
             return userCall('POST', email, 'password').then(function(d) {
-                document.getElementById('password-for').textContent = email;
-                document.getElementById('password-plaintext').textContent = d.temporary_password;
-                document.getElementById('password-reveal').style.display = '';
+                rgSecret(d.temporary_password, {
+                    title: 'Temporary password for ' + email,
+                    message: 'It will not be shown again. Give it to them safely: it works for 7 days, and they choose their own at the first sign-in.'
+                });
                 loadUsers();
             }).catch(function() {});
         }
-
-        document.getElementById('password-dismiss-btn').addEventListener('click', function() {
-            document.getElementById('password-plaintext').textContent = '';
-            document.getElementById('password-reveal').style.display = 'none';
-        });
 
         // A small button that asks first, then runs `act`.
         function askButton(cls, text, question, confirmText, act) {
@@ -1337,47 +1316,16 @@
                 document.getElementById('token-expires').value = '';
                 document.getElementById('token-max-role').value = '';
 
-                document.getElementById('admin-token-plaintext').textContent = data.token;
-                document.getElementById('admin-token-reveal').style.display = '';
+                rgSecret(data.token, {
+                    title: 'Token for ' + email,
+                    message: 'It will not be shown again. Copy it now and give it to them safely.'
+                });
 
                 loadAllTokens();
                 loadAuditLog();
             })
             .catch(function() {})
             .finally(function() { btn.disabled = false; });
-        });
-
-        document.getElementById('admin-copy-token-btn').addEventListener('click', function() {
-            var token = document.getElementById('admin-token-plaintext').textContent;
-            var btn = document.getElementById('admin-copy-token-btn');
-            if (navigator.clipboard && navigator.clipboard.writeText) {
-                navigator.clipboard.writeText(token).then(function() {
-                    btn.textContent = 'copied!';
-                    setTimeout(function() { btn.textContent = 'copy to clipboard'; }, 2000);
-                }).catch(function() {
-                    fallbackCopy(token, btn);
-                });
-            } else {
-                fallbackCopy(token, btn);
-            }
-        });
-
-        function fallbackCopy(text, btn) {
-            var ta = document.createElement('textarea');
-            ta.value = text;
-            ta.style.position = 'fixed';
-            ta.style.opacity = '0';
-            document.body.appendChild(ta);
-            ta.select();
-            document.execCommand('copy');
-            document.body.removeChild(ta);
-            btn.textContent = 'copied!';
-            setTimeout(function() { btn.textContent = 'copy to clipboard'; }, 2000);
-        }
-
-        document.getElementById('admin-dismiss-token-btn').addEventListener('click', function() {
-            document.getElementById('admin-token-reveal').style.display = 'none';
-            document.getElementById('admin-token-plaintext').textContent = '';
         });
 
         // ── Token Audit Log ──
