@@ -68,3 +68,35 @@ test('connections: deleting an entry uses the dialog too', async ({ page }) => {
     await page.locator('#rg-dialog-ok').click();
     await expect.poll(() => api.calls.some(c => c.method === 'DELETE' && c.path.endsWith('/entries/app01'))).toBe(true);
 });
+
+test('a key shown once is in a pop-up: Copy copies, only Done closes it', async ({ page, context }) => {
+    await context.grantPermissions(['clipboard-read', 'clipboard-write']);
+    await installApi(page, { routes: {
+        'GET /api/me/tokens': [],
+        'POST /api/me/tokens': { token: 'mbt_secret123', name: 'ci' }
+    } });
+    await page.goto('/tokens.html');
+    await settle(page);
+    await page.locator('#token-name').fill('ci');
+    await page.locator('#create-btn').click();
+
+    const dialog = page.locator('#rg-dialog');
+    await expect(dialog).toBeVisible();
+    await expect(page.locator('#rg-dialog-secret')).toHaveText('mbt_secret123');
+    await expect(page.locator('#rg-dialog-cancel')).toBeFocused();
+
+    // Neither Escape nor a click beside it loses the key.
+    await page.keyboard.press('Escape');
+    await page.mouse.click(5, 5);
+    await expect(dialog).toBeVisible();
+
+    await page.keyboard.press('Enter');
+    await expect(page.locator('#rg-dialog-cancel')).toHaveText('Copied');
+    expect(await page.evaluate(() => navigator.clipboard.readText())).toBe('mbt_secret123');
+    await expect(dialog).toBeVisible();
+
+    await page.locator('#rg-dialog-ok').click();
+    await expect(dialog).toBeHidden();
+    await expect(page.locator('#rg-dialog-secret')).toHaveText('');
+    await expect(page.getByText('mbt_secret123')).toHaveCount(0);
+});

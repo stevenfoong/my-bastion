@@ -32,7 +32,10 @@ test('agents are listed, created with their key shown once, and disabled', async
     await page.locator('#agent-name').fill('patcher');
     await page.locator('#agent-folders').fill('shared/lab, shared/dev');
     await page.locator('#agent-add-btn').click();
-    await expect(page.locator('#agent-key-value')).toHaveText('mbai_0123456789');
+    await expect(page.locator('#rg-dialog-title')).toHaveText('Key for ai:patcher');
+    await expect(page.locator('#rg-dialog-secret')).toHaveText('mbai_0123456789');
+    await page.locator('#rg-dialog-ok').click();
+    await expect(page.locator('#rg-dialog')).toBeHidden();
     const created = api.calls.find(c => c.method === 'POST' && c.path === '/api/admin/ai-agents');
     expect(created.body).toEqual({ name: 'patcher', folders: ['shared/lab', 'shared/dev'] });
 

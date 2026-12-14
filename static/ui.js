@@ -9,6 +9,11 @@
  *
  *   rgConfirm('Delete this entry?', { danger: true }).then(function (ok) { ... });
  *   rgAlert('Popup blocked.').then(function () { ... });
+ *   rgSecret(key, { title: 'Key for ai:bot', message: 'Shown once.' });
+ *
+ * rgSecret shows a key, token or password that is shown only once, with a
+ * Copy button. It closes only with Done: not with Escape or a click beside
+ * it, so the secret is not lost by accident.
  */
 (function () {
     'use strict';
@@ -23,6 +28,8 @@
             '@keyframes rg-dialog-in{from{opacity:0;transform:translateY(-8px)}to{opacity:1;transform:none}}',
             '#rg-dialog-title{color:var(--primary,#e94560);font-size:var(--fz-lg,20px);font-weight:bold;margin:0 0 var(--s-3,14px);padding-bottom:var(--s-2,8px);border-bottom:1px solid var(--border,#333)}',
             '#rg-dialog-message{color:var(--text,#e0e0e0);font-size:var(--fz-md,18px);line-height:1.55;white-space:pre-wrap;word-break:break-word}',
+            '#rg-dialog-secret{display:none;margin-top:var(--s-3,14px);padding:10px 12px;background:var(--input,#0f3460);border:1px solid var(--border,#333);border-radius:4px;color:var(--text,#e0e0e0);font-family:ui-monospace,Menlo,Consolas,monospace;font-size:15px;line-height:1.5;word-break:break-all;user-select:all;-webkit-user-select:all}',
+            '#rg-dialog-overlay.secret #rg-dialog-secret{display:block}',
             '#rg-dialog-actions{display:flex;justify-content:flex-end;gap:var(--s-2,8px);margin-top:var(--s-5,28px)}',
             '#rg-dialog-actions button{height:var(--ctl-md,44px);padding:0 var(--s-4,20px);border-radius:var(--radius,2px);font-family:var(--font, system-ui, sans-serif);font-size:var(--fz-md,18px);font-weight:bold;cursor:pointer;border:1px solid transparent;box-sizing:border-box;line-height:1}',
             '#rg-dialog-ok{background:var(--primary,#e94560);border-color:var(--primary,#e94560);color:var(--text-on-primary,#fff)}',
@@ -37,7 +44,31 @@
         (document.head || document.documentElement).appendChild(st);
     }
 
-    var overlay, titleEl, msgEl, okBtn, cancelBtn, current = null, prevFocus = null;
+    var overlay, titleEl, msgEl, secretEl, okBtn, cancelBtn, current = null, prevFocus = null;
+
+    function isSecret() { return !!(current && current.secret != null); }
+
+    // In a secret dialog the left button copies instead of cancelling.
+    function copySecret() {
+        var text = current.secret;
+        function copied() {
+            cancelBtn.textContent = 'Copied';
+            setTimeout(function () { if (isSecret()) cancelBtn.textContent = 'Copy'; }, 2000);
+        }
+        function fallback() {
+            var range = document.createRange();
+            range.selectNodeContents(secretEl);
+            var sel = window.getSelection();
+            sel.removeAllRanges();
+            sel.addRange(range);
+            try { if (document.execCommand('copy')) copied(); } catch (e) {}
+        }
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+            navigator.clipboard.writeText(text).then(copied, fallback);
+        } else {
+            fallback();
+        }
+    }
 
     function build() {
         if (overlay) return;
@@ -50,6 +81,7 @@
             '<div id="rg-dialog" aria-labelledby="rg-dialog-title">' +
             '<div id="rg-dialog-title"></div>' +
             '<div id="rg-dialog-message"></div>' +
+            '<div id="rg-dialog-secret"></div>' +
             '<div id="rg-dialog-actions">' +
             '<button type="button" id="rg-dialog-cancel"></button>' +
             '<button type="button" id="rg-dialog-ok"></button>' +
@@ -57,19 +89,26 @@
         document.body.appendChild(overlay);
         titleEl = overlay.querySelector('#rg-dialog-title');
         msgEl = overlay.querySelector('#rg-dialog-message');
+        secretEl = overlay.querySelector('#rg-dialog-secret');
         okBtn = overlay.querySelector('#rg-dialog-ok');
         cancelBtn = overlay.querySelector('#rg-dialog-cancel');
         okBtn.addEventListener('click', function () { done(true); });
-        cancelBtn.addEventListener('click', function () { done(false); });
-        overlay.addEventListener('mousedown', function (e) { if (e.target === overlay) done(false); });
+        cancelBtn.addEventListener('click', function () { if (isSecret()) copySecret(); else done(false); });
+        overlay.addEventListener('mousedown', function (e) {
+            if (e.target !== overlay) return;
+            // A click beside a secret dialog does nothing, and keeps the
+            // keyboard on its buttons.
+            if (isSecret()) e.preventDefault(); else done(false);
+        });
         document.addEventListener('keydown', function (e) {
             if (!current) return;
-            if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); done(false); }
+            if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); if (!isSecret()) done(false); }
             else if (e.key === 'Enter') {
                 // Act on the focused button, so a user who tabbed to Cancel
                 // and pressed Enter cancels instead of confirming.
                 e.preventDefault(); e.stopPropagation();
-                done(document.activeElement !== cancelBtn);
+                if (isSecret() && document.activeElement === cancelBtn) copySecret();
+                else done(document.activeElement !== cancelBtn);
             } else if (e.key === 'Tab') {
                 // Trap focus between the two buttons.
                 e.preventDefault();
@@ -88,6 +127,8 @@
         var resolve = current.resolve, isConfirm = current.isConfirm;
         current = null;
         overlay.classList.remove('open');
+        overlay.classList.remove('secret');
+        secretEl.textContent = '';
         if (prevFocus && prevFocus.focus) { try { prevFocus.focus(); } catch (e) {} }
         resolve(isConfirm ? result : undefined);
     }
@@ -98,17 +139,21 @@
         // replacing it, so the earlier caller never hangs.
         if (current) { var c = current; current = null; try { c.resolve(c.isConfirm ? false : undefined); } catch (e) {} }
         return new Promise(function (resolve) {
-            current = { resolve: resolve, isConfirm: !!opts.isConfirm };
+            current = { resolve: resolve, isConfirm: !!opts.isConfirm, secret: opts.secret };
             titleEl.textContent = opts.title || (opts.isConfirm ? 'Confirm' : 'Notice');
             msgEl.textContent = opts.message == null ? '' : String(opts.message);
             okBtn.textContent = opts.confirmText || (opts.isConfirm ? 'Confirm' : 'OK');
             if (opts.isConfirm) { cancelBtn.style.display = ''; cancelBtn.textContent = opts.cancelText || 'Cancel'; }
+            else if (opts.secret != null) { cancelBtn.style.display = ''; cancelBtn.textContent = 'Copy'; }
             else { cancelBtn.style.display = 'none'; }
+            overlay.classList.toggle('secret', opts.secret != null);
+            secretEl.textContent = opts.secret != null ? opts.secret : '';
             // danger (destructive) keeps the primary red; safe actions go accent.
             overlay.classList.toggle('safe', !!opts.safe && !opts.danger);
             prevFocus = document.activeElement;
             overlay.classList.add('open');
-            setTimeout(function () { try { okBtn.focus(); } catch (e) {} }, 0);
+            var first = opts.secret != null ? cancelBtn : okBtn;
+            setTimeout(function () { try { first.focus(); } catch (e) {} }, 0);
         });
     }
 
@@ -119,5 +164,9 @@
     window.rgAlert = function (message, opts) {
         opts = opts || {};
         return show({ isConfirm: false, message: message, title: opts.title, confirmText: opts.okText || opts.confirmText });
+    };
+    window.rgSecret = function (secret, opts) {
+        opts = opts || {};
+        return show({ isConfirm: false, secret: String(secret), message: opts.message, title: opts.title, confirmText: 'Done', safe: true });
     };
 })();

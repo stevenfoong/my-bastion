@@ -158,8 +158,9 @@ test('admins give, reset and remove passwords', async ({ page }) => {
 
     await page.fill('#new-user-email', 'cat@example.com');
     await page.click('#add-user-btn');
-    await expect(page.locator('#password-plaintext')).toHaveText('temp-for-cat');
-    await expect(page.locator('#password-for')).toHaveText('cat@example.com');
+    await expect(page.locator('#rg-dialog-secret')).toHaveText('temp-for-cat');
+    await expect(page.locator('#rg-dialog-title')).toHaveText('Temporary password for cat@example.com');
+    await page.click('#rg-dialog-ok');
 
     await rows.nth(0).locator('.user-2fa').click();
     await page.click('#rg-dialog-ok');

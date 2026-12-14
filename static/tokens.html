@@ -40,15 +40,6 @@
             <input type="date" id="token-expires" title="Expiry date (optional)">
             <button class="btn-primary" id="create-btn">Create</button>
         </div>
-        <div id="token-reveal" class="token-reveal" style="display:none">
-            <strong>Token created:</strong>
-            <code id="token-plaintext"></code>
-            <div style="display:inline-flex;gap:0.8em;align-items:center;">
-                <button class="btn-small btn-action" id="copy-token-btn">copy to clipboard</button>
-                <button class="btn-small" id="dismiss-token-btn">dismiss</button>
-            </div>
-            <div class="warning">This token will not be shown again. Copy it now.</div>
-        </div>
     </div>
 
     <div id="tokens-section" style="display:none">
@@ -306,47 +297,12 @@
                 document.getElementById('token-expires').value = '';
                 document.getElementById('token-max-role').value = '';
 
-                // Show the plaintext token
-                document.getElementById('token-plaintext').textContent = data.token;
-                document.getElementById('token-reveal').style.display = '';
+                rgSecret(data.token, { title: 'Token created', message: 'It will not be shown again. Copy it now.' });
 
                 loadTokens();
             })
             .catch(function() {})
             .finally(function() { btn.disabled = false; });
-        });
-
-        // Copy token
-        document.getElementById('copy-token-btn').addEventListener('click', function() {
-            var token = document.getElementById('token-plaintext').textContent;
-            var copyBtn = document.getElementById('copy-token-btn');
-            if (navigator.clipboard && navigator.clipboard.writeText) {
-                navigator.clipboard.writeText(token).then(function() {
-                    copyBtn.textContent = 'copied!';
-                    setTimeout(function() { copyBtn.textContent = 'copy to clipboard'; }, 2000);
-                }).catch(function() { fallbackCopy(token, copyBtn); });
-            } else {
-                fallbackCopy(token, copyBtn);
-            }
-        });
-
-        function fallbackCopy(text, btn) {
-            var ta = document.createElement('textarea');
-            ta.value = text;
-            ta.style.position = 'fixed';
-            ta.style.opacity = '0';
-            document.body.appendChild(ta);
-            ta.select();
-            document.execCommand('copy');
-            document.body.removeChild(ta);
-            btn.textContent = 'copied!';
-            setTimeout(function() { btn.textContent = 'copy to clipboard'; }, 2000);
-        }
-
-        // Dismiss token reveal
-        document.getElementById('dismiss-token-btn').addEventListener('click', function() {
-            document.getElementById('token-reveal').style.display = 'none';
-            document.getElementById('token-plaintext').textContent = '';
         });
 
         initPage();
