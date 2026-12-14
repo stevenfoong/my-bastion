@@ -317,6 +317,23 @@ pub fn shutdown_chain(tunnels: &[SshTunnel]) {
     }
 }
 
+/// The signatures to try with `key`, best first. Only RSA has a choice: with
+/// none given, russh signs with SHA-1 (`ssh-rsa`), which OpenSSH 8.8 and
+/// later refuse. The server names what it takes (RFC 8308); when it does
+/// not say, SHA-256 is tried, then SHA-1 for servers older than OpenSSH 7.2.
+async fn rsa_hashes(
+    handle: &client::Handle<TunnelHandler>,
+    key: &russh::keys::PrivateKey,
+) -> Vec<Option<HashAlg>> {
+    if !key.algorithm().is_rsa() {
+        return vec![None];
+    }
+    match handle.best_supported_rsa_hash().await {
+        Ok(Some(best)) => vec![best],
+        _ => vec![Some(HashAlg::Sha256), None],
+    }
+}
+
 /// Connect to `addr` over SSH, check its host key (`expected_key`, or trust
 /// on first use with a warning) and authenticate: private key first, then
 /// password. `hop_index` and the errors name the hop for the logs.
@@ -354,11 +371,23 @@ pub(crate) async fn connect_authenticated(
         let private_key = russh::keys::decode_secret_key(key_pem, None).map_err(|e| {
             TunnelError::Key(hop_index, format!("failed to decode private key: {}", e))
         })?;
-        let key = PrivateKeyWithHashAlg::new(Arc::new(private_key), None);
-        handle
-            .authenticate_publickey(username, key)
-            .await
-            .map_err(|e| TunnelError::Auth(hop_index, format!("public key auth error: {}", e)))?
+        let private_key = Arc::new(private_key);
+        let mut result = None;
+        for hash in rsa_hashes(&handle, &private_key).await {
+            let key = PrivateKeyWithHashAlg::new(private_key.clone(), hash);
+            let r = handle
+                .authenticate_publickey(username, key)
+                .await
+                .map_err(|e| {
+                    TunnelError::Auth(hop_index, format!("public key auth error: {}", e))
+                })?;
+            if r.success() {
+                result = Some(r);
+                break;
+            }
+            result = Some(r);
+        }
+        result.expect("at least one signature to try")
     } else if let Some(password) = password {
         handle
             .authenticate_password(username, password)
